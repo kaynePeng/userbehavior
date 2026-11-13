@@ -4,7 +4,8 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   server: {
-    host: '127.0.0.1',
+    // 监听所有网卡（等价 0.0.0.0），启动日志会列出本机各网卡的访问地址。
+    host: true,
     port: 5173,
     // 端口被占用时自动顺延到下一个可用端口（默认行为），不再强制报错退出
     // strictPort: true,
