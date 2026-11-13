@@ -184,7 +184,7 @@ cd server
 > 命令行写的是同一个 DuckDB，而 DuckDB 只允许一个写入者：**服务在跑时 CLI 连不上库**，增改账号请用看板的「用户管理」页，或先停服务再跑命令。
 
 - 登录失败同账号 10 分钟 5 次 → 429（带 `Retry-After`）。
-- 跨源带 cookie 需要显式来源白名单（`UB_CORS_ORIGINS`，默认 `127.0.0.1/localhost` 的 5173、5174、8080）。页面与 API 要用同一个主机名，`localhost` 与 `127.0.0.1` 在浏览器眼里是两个站，混用会一直停在登录页。
+- 跨源带 cookie 需要显式来源白名单（`UB_CORS_ORIGINS`，默认 `127.0.0.1/localhost` 的 5173、5174、8080，另加 `null` 方便双击打开 `sdk/demo.html` 调试采集）。页面与 API 要用同一个主机名，`localhost` 与 `127.0.0.1` 在浏览器眼里是两个站，混用会一直停在登录页。
 - HTTPS 部署设 `UB_COOKIE_SECURE=1`；删 `data/session_secret` 可一次性踢掉所有会话。
 
 ### 鉴权运维

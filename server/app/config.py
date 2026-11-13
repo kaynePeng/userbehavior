@@ -31,13 +31,19 @@ APP_VERSION = "0.1.0"
 # 浏览器直连 API 的来源白名单。带 cookie 的跨源请求不能用 `*`，
 # 所以默认列本机常用端口；需要别的来源就改 UB_CORS_ORIGINS（逗号分隔）。
 # 配成 `*` 会退回「允许所有来源但 Cookies 不可用」的旧行为。
+#
+# `null` 是 `file://` 页面的 Origin：双击打开 sdk/demo.html 时浏览器就发这个值。
+# 放它是为了本地调试不用起静态服务；但要清楚代价——任何本地 HTML 文件只要拿到
+# 接入密钥就能往库里写事件。部署到共享环境前把 `null` 从默认值里去掉。
+# 注：`null` 来源带不了 cookie，所以只有采集类接口能用，看板的读数接口仍需登录。
 CORS_ORIGINS = [
     s.strip()
     for s in _env(
         "UB_CORS_ORIGINS",
         "http://127.0.0.1:5173,http://localhost:5173,"
         "http://127.0.0.1:5174,http://localhost:5174,"
-        "http://127.0.0.1:8080,http://localhost:8080",
+        "http://127.0.0.1:8080,http://localhost:8080,"
+        "null",
     ).split(",")
     if s.strip()
 ]
