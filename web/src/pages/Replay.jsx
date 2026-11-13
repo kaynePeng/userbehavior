@@ -8,6 +8,7 @@ const mmss = (ms) => {
 };
 
 export default function Replay({ days, tick }) {
+  const ROW_H = 58; // 会话卡片行高（卡高 50 + 间距 8），虚拟滚动按它算位置
   const list = useApi(`/v1/replay/list?days=30`, [tick]);
   // 从用户细查 / 卡点清单跳过来时带 ?session=xxx，直接定位到那一条
   const [sid, setSid] = useState(() => new URLSearchParams(window.location.search).get('session') || '');
@@ -16,6 +17,7 @@ export default function Replay({ days, tick }) {
   const [err, setErr] = useState(null);
   const [ready, setReady] = useState(false);
   const [box, setBox] = useState(null);
+  const [vStart, setVStart] = useState(0); // 左侧列表虚拟滚动起点
   const frame = useRef(null);
   const stage = useRef(null);
   const timers = useRef(null);
@@ -63,10 +65,10 @@ export default function Replay({ days, tick }) {
       const meta = events.find((e) => e.type === 4);
       const rw = Math.round(meta?.data?.width || 1200);
       const rh = Math.round(meta?.data?.height || 720);
-      // 宽度优先铺满，高度不够才收；舞台高度随后跟着画面走，所以不能用舞台自身高度当上限
-      const cw = (stage.current?.clientWidth || 900) - 24;
-      const top = stage.current?.getBoundingClientRect().top || 180;
-      const ch = Math.max(180, window.innerHeight - top - 96);
+      // 播放器行为：区域固定，画面按“装得下”等比缩放（像在线视频播放器），
+      // 录制窗口长宽比和区域不一致时留同色边，绝不裁画面、也不反过来改页面尺寸
+      const cw = Math.max(120, (stage.current?.clientWidth || 900) - 24);
+      const ch = Math.max(120, (stage.current?.clientHeight || 360) - 24);
       const k = Math.min(1.35, cw / rw, ch / rh);
       setBox({ w: rw, h: rh, k });
       rp.on('finish', () => setPlaying(false));
@@ -115,14 +117,13 @@ export default function Replay({ days, tick }) {
     if (player.current) player.current.setConfig({ speed });
   }, [speed]);
 
-  // 窗口变窄时重算缩放比，画面不溢出也不留黑边
+  // 播放区域尺寸变化时重算缩放比：始终“装得下”，不留黑边也不裁画面
   useEffect(() => {
     if (!box) return undefined;
     const onResize = () => {
-      const cw = (stage.current?.clientWidth || 0) - 24;
-      const top = stage.current?.getBoundingClientRect().top || 180;
-      const ch = Math.max(180, window.innerHeight - top - 96);
-      if (cw > 0) setBox((b) => (b ? { ...b, k: Math.min(1.35, cw / b.w, ch / b.h) } : b));
+      const cw = Math.max(120, (stage.current?.clientWidth || 0) - 24);
+      const ch = Math.max(120, (stage.current?.clientHeight || 0) - 24);
+      if (cw > 0 && ch > 0) setBox((b) => (b ? { ...b, k: Math.min(1.35, cw / b.w, ch / b.h) } : b));
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
@@ -184,27 +185,42 @@ export default function Replay({ days, tick }) {
             还没有录制。用 <span className="font-mono">sdk/demo.html</span> 打开 <span className="font-mono">replay:true</span> 走一遍页面就会出现在这里。
           </div>
         ) : (
-          <div className="flex flex-col gap-2 max-h-[72vh] overflow-auto pr-1">
-            {items.map((it) => {
-              const on = it.session_id === sid;
-              return (
-                <button
-                  key={it.session_id}
-                  onClick={() => setSid(it.session_id)}
-                  className={`w-full text-left px-3 py-2 rounded-md border transition-colors ${
-                    on ? 'bg-accentSoft/12 border-accent/40' : 'bg-white border-line hover:border-ink/20'
-                  }`}
-                >
-                  <div className={`font-mono text-[11px] truncate ${on ? 'text-ink font-medium' : 'text-mid'}`}>
-                    {it.session_id}
-                  </div>
-                  <div className="mt-[5px] flex items-center justify-between text-[10.5px] text-faint">
-                    <span className="num">{shortTime(it.started_at)}</span>
-                    <span className="num">{fmt(it.events)} 帧</span>
-                  </div>
-                </button>
-              );
-            })}
+          // 录制多了以后只渲染可视区内那几条（虚拟滚动），列表本身可以在框里滚
+          <div
+            className="overflow-auto pr-1 max-h-[calc(100vh-190px)]"
+            onScroll={(e) => {
+              const top = e.currentTarget.scrollTop;
+              const viewH = e.currentTarget.clientHeight || 480;
+              const first = Math.max(0, Math.floor(top / ROW_H) - 2);
+              const count = Math.ceil(viewH / ROW_H) + 5;
+              setVStart(Math.min(first, Math.max(0, items.length - count)));
+            }}
+          >
+            <div style={{ height: items.length * ROW_H, position: 'relative' }}>
+              {items
+                .slice(vStart, vStart + Math.ceil(480 / ROW_H) + 6)
+                .map((it, i) => {
+                  const on = it.session_id === sid;
+                  return (
+                    <button
+                      key={it.session_id}
+                      onClick={() => setSid(it.session_id)}
+                      style={{ position: 'absolute', top: (vStart + i) * ROW_H, left: 0, right: 0, height: ROW_H - 8 }}
+                      className={`text-left px-3 py-2 rounded-md border transition-colors overflow-hidden ${
+                        on ? 'bg-accentSoft/12 border-accent/40' : 'bg-white border-line hover:border-ink/20'
+                      }`}
+                    >
+                      <div className={`font-mono text-[11px] truncate ${on ? 'text-ink font-medium' : 'text-mid'}`}>
+                        {it.session_id}
+                      </div>
+                      <div className="mt-[5px] flex items-center justify-between text-[10.5px] text-faint">
+                        <span className="num">{shortTime(it.started_at)}</span>
+                        <span className="num">{fmt(it.events)} 帧</span>
+                      </div>
+                    </button>
+                  );
+                })}
+            </div>
           </div>
         )}
       </aside>
@@ -278,8 +294,7 @@ export default function Replay({ days, tick }) {
         {!err && (
           <section
             ref={stage}
-            className="flex items-center justify-center bg-[#F4F8F5] border border-line rounded-panel p-3 overflow-hidden min-h-[240px]"
-            style={{ height: box ? Math.round(box.h * box.k) + 24 : undefined }}
+            className="flex items-center justify-center bg-[#F4F8F5] border border-line rounded-panel p-3 overflow-hidden h-[calc(100vh-232px)] min-h-[300px]"
           >
             <div
               ref={frame}
