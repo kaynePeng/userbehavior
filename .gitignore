@@ -1,0 +1,28 @@
+# 数据、虚拟环境、构建产物、日志一律不进仓库
+**/data/
+**/.venv/
+*.pyc
+__pycache__/
+.env
+.idea/
+
+# 前端
+web/node_modules/
+web/dist/
+
+# 运行日志
+_build/
+**/logs/
+
+# 其他任务的临时产出：截图、设计稿画布、投递中间文件
+shots/
+screen/
+doc/
+deliver/
+run.json
+style.json
+observed-screen.json
+
+# 方案与原型文档不进代码仓
+用户行为分析平台建设方案.docx
+原型/

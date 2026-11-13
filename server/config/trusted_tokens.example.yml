@@ -1,0 +1,25 @@
+# 复制为 trusted_tokens.yml 并按实际情况改。所有签发方默认 enabled 关闭。
+issuers:
+  # 场景一：上游就是自家的 Java 后端，签的是 HS256 对称 JWT
+  - name: workorder
+    enabled: false
+    algorithms: [HS256]               # 方括号=列表：可以写 [HS256, RS256]；也可写成块状「- HS256」
+    secret_env: UB_WO_JWT_SECRET      # 环境变量里放密钥，长度建议 >= 32 字节
+    issuer: workorder
+    audience: userbehavior
+    user_claim: employeeNo            # 工单 JWT 里工号字段
+    name_claim: name
+    app_ids: [workorder]              # 列表：一个 token 可对应多个来源，如 [workorder, shop]
+    leeway: 30
+    require_exp: true
+
+  # 场景二：企业 SSO / Keycloak，签的是 RS256，公钥走 JWKS 自动轮换
+  - name: sso-rs256
+    enabled: false
+    algorithms: [RS256]
+    jwks_url: http://127.0.0.1:9000/.well-known/jwks.json
+    issuer: https://sso.example.com
+    audience: userbehavior
+    user_claim: sub
+    name_claim: preferred_username
+    app_ids: []                       # 空 = 不限制来源

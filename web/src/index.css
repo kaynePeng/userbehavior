@@ -1,0 +1,147 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ────────────────────────────────────────────────────────────────
+   主题变量（浅色定稿）。后续换肤只改这里的 RGB 通道值，
+   Tailwind 色板与原生 CSS 都通过变量引用，不要在组件里写死色值。
+   通道格式：R G B（与 <alpha-value> 配合，透明度由类名 / rgba 控制）。
+   ──────────────────────────────────────────────────────────────── */
+:root {
+  --page: 238 243 239;
+  --bg: 230 238 233;
+  --panel: 255 255 255;
+  --panel-2: 241 245 241;
+
+  --border: 24 60 48;        /* 12% 描边，透明度在使用处给 */
+  --border-soft: 24 60 48;
+  --track: 241 245 241;      /* 进度条 / 轨道槽底 */
+
+  --ink-1: 27 46 38;
+  --ink-2: 63 86 75;
+  --ink-3: 115 136 125;
+
+  --accent: 31 168 130;
+  --accent-deep: 14 122 99;
+  --accent-soft: 31 168 130; /* 12% 透明底，透明度在使用处给 */
+  --on-accent: 255 255 255;
+
+  --accent-2: 63 116 230;
+  --up: 31 160 106;
+  --down: 224 92 120;
+  --warn: 217 138 38;
+
+  /* 数字字族：窄体，贴近定稿的字面宽度 */
+  --font-num: 'Bahnschrift', 'Segoe UI', system-ui, 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-canvas text-ink antialiased;
+    font-size: 13px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: 'ss01', 'cv05';
+    background-image:
+      radial-gradient(1400px 700px at 18% -10%, rgb(var(--accent) / 0.10), transparent 60%),
+      radial-gradient(1200px 700px at 88% 108%, rgb(var(--accent-2) / 0.07), transparent 60%);
+    background-attachment: fixed;
+  }
+
+  /* 细网格底纹：只做质感，不抢内容。径向遮罩让中心浓、边缘淡 */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background-image:
+      linear-gradient(rgb(var(--border) / 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--border) / 0.045) 1px, transparent 1px);
+    background-size: 56px 56px;
+    -webkit-mask-image: radial-gradient(1200px 800px at 50% 30%, #000 30%, transparent 100%);
+    mask-image: radial-gradient(1200px 800px at 50% 30%, #000 30%, transparent 100%);
+  }
+
+  #root {
+    position: relative;
+    z-index: 1;
+  }
+
+  ::selection {
+    background: rgb(var(--accent) / .18);
+  }
+
+  /* 数字一律等宽，表格纵向对得齐；窄体字面贴近定稿的细窄数字 */
+  .num {
+    font-family: var(--font-num);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum';
+    letter-spacing: -0.01em;
+  }
+
+  input,
+  button,
+  select {
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
+  }
+
+  input:focus-visible,
+  button:focus-visible,
+  a:focus-visible {
+    outline: 1.5px solid rgb(var(--accent-deep) / .7);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply bg-panel border border-line rounded-panel shadow-card;
+  }
+
+  .label {
+    @apply text-faint text-[11.5px] leading-none tracking-[0.01em];
+  }
+
+  .thin {
+    @apply text-[11.5px] text-faint;
+  }
+
+  /* 骨架屏：比"取数中…"更像成品 */
+  .skeleton {
+    background: linear-gradient(90deg, rgb(var(--panel-2) / 1) 25%, rgb(255 255 255 / .7) 37%, rgb(var(--panel-2) / 1) 63%);
+    background-size: 400% 100%;
+    animation: shimmer 1.4s ease infinite;
+    border-radius: 3px;
+  }
+
+  @keyframes shimmer {
+    0% {
+      background-position: 100% 50%;
+    }
+    100% {
+      background-position: 0 50%;
+    }
+  }
+}
+
+/* 细滚动条，避免系统默认那条粗灰 */
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgb(var(--ink-3) / .35);
+  border-radius: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}

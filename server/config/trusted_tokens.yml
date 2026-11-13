@@ -1,0 +1,22 @@
+# 第三方 token 信任清单（读接口鉴权）。
+#
+# issuers 为空时读接口保持开放（一期默认形态）；配置任意一个签发方，读接口就必须带
+#   Authorization: Bearer <token>
+# 改完保存即时生效，不用重启（按文件 mtime 热加载，配置格式为 YAML）。
+#
+# 每个签发方的字段：
+#   name              别名，仅用于日志和 /v1/auth/whoami 展示
+#   algorithms        算法白名单（HS256 / RS256 / ES256…）。只从白名单里选，不接受 none
+#   secret_env        HS256 用：共享密钥所在的环境变量名（不要明文写在配置里）
+#   public_key_env    RS256/ES256 用：PEM 公钥所在的环境变量名
+#   public_key_file   RS256/ES256 用：PEM 公钥文件（相对路径按 server/ 解析）
+#   jwks_url          备选：JWKS 地址（Spring Security / Keycloak），自动轮换，缓存 5 分钟
+#   issuer / audience 配了就强校验 iss / aud
+#   user_claim        用哪个声明当用户标识（工单系统是 employeeNo），默认 sub
+#   name_claim        展示名声明，默认 name
+#   app_ids           该 token 允许看的 app_id（目前仅解析透出，未做行级过滤）
+#   leeway            时钟偏移容忍秒数，默认 30
+#   require_exp       是否强制要求 exp，默认 true
+#
+# 完整示例见 trusted_tokens.example.yml。
+issuers: []

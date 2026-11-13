@@ -1,0 +1,49 @@
+# 用户行为分析平台 · 一期单机编排
+# 存储用 DuckDB（嵌入式，随应用镜像交付，不单独起容器），数据落在 ./data 卷上。
+# 用法：
+#   docker compose up -d --build
+#   docker compose run --rm sql "SELECT count(*) FROM uv_event"
+
+services:
+  api:
+    build:
+      context: ./server
+    image: userbehavior/api:0.1.0
+    container_name: ub-api
+    environment:
+      UB_DB_PATH: /data/userbehavior.duckdb
+      UB_REPLAY_DIR: /data/replay
+      UB_BATCH_LIMIT: "5000"
+      UB_ADMIN_ENABLED: "1"
+      # 写接口密钥：多个用逗号分隔，写成 key:app_id；不配则首次启动自动生成并打印在日志里
+      UB_API_KEYS: ${UB_API_KEYS:-}
+      TZ: Asia/Shanghai
+    volumes:
+      - ub-data:/data
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health').status==200 else 1)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  # 临时交互查询：只读打开同一个库，避免与 api 争写锁
+  sql:
+    image: userbehavior/api:0.1.0
+    profiles: ["tools"]
+    environment:
+      UB_DB_PATH: /data/userbehavior.duckdb
+      TZ: Asia/Shanghai
+    volumes:
+      - ub-data:/data
+    entrypoint: ["python", "-m", "app.query_cli"]
+
+volumes:
+  ub-data:

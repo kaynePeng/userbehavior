@@ -1,0 +1,9 @@
+# 本地开发库与回放分片，不进仓库
+data/
+*.pyc
+__pycache__/
+.venv/
+logs/
+
+# 平台账号（含口令哈希），不进仓库；示例见 config/users.example.yml
+config/users.yml

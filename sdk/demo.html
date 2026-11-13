@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>采集演示 · 轨迹 SDK</title>
+<style>
+  :root{
+    /* 与主应用同一套浅色主题变量，回放画面才不会和外面撞色 */
+    --canvas:#F4F8F5; --panel:#FFFFFF; --panel-2:#F1F5F1;
+    --line:rgba(24,60,48,.12); --line-soft:rgba(24,60,48,.06); --track:rgba(24,60,48,.08);
+    --ink:#1B2E26; --mid:#3F564B; --faint:#73887D;
+    --accent:#1FA882; --accent-deep:#0E7A63; --accent-soft:rgba(31,168,130,.12);
+    --risk:#E05C78;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--canvas);color:var(--ink);
+    font:12.5px/1.6 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    font-feature-settings:"tnum";
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:11px;letter-spacing:.01em}
+  .num{font-variant-numeric:tabular-nums}
+  .wrap{max-width:1000px;margin:0 auto;padding:20px 20px 40px}
+
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:12px}
+  .brand{display:flex;align-items:baseline;gap:8px}
+  h1{margin:0;font-size:15px;font-weight:600;letter-spacing:.01em}
+  .brand span{color:var(--faint);font-size:10px;letter-spacing:.12em}
+  .sub{margin:5px 0 0;color:var(--mid);font-size:11px}
+  .conn{display:flex;align-items:center;gap:6px;color:var(--mid);font-size:11px}
+  .dot{width:6px;height:6px;border-radius:99px;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+
+  .grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px;margin-top:14px}
+  @media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
+  .panel-head{display:flex;align-items:baseline;gap:8px;padding:12px 14px 8px}
+  .panel-head h2{margin:0;font-size:12px;font-weight:600}
+  .panel-head .note{color:var(--faint);font-size:10px}
+  .panel-body{padding:0 14px 14px}
+
+  .goods{padding:0 12px 4px;display:flex;flex-direction:column;gap:8px}
+  .item{display:flex;align-items:center;gap:12px;padding:10px 12px;border:0;border-radius:8px;background:var(--panel-2);cursor:pointer;transition:background .12s}
+  .item:hover{background:#EAF0EC}
+  .sku-index{width:22px;color:var(--faint);font-size:10px;background:none;border:0}
+  .meta{flex:1;min-width:0}
+  .meta b{display:block;font-size:12px;font-weight:600}
+  .meta span{color:var(--mid);font-size:10px}
+  .price{color:var(--ink);font-size:11.5px;font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
+  .price::before{content:"¥ ";color:var(--faint);font-size:10px}
+
+  .actions{display:flex;gap:8px;flex-wrap:wrap;padding:12px 14px}
+  button{
+    border:1px solid var(--line);background:#fff;color:var(--ink);
+    height:30px;padding:0 12px;border-radius:7px;font-size:11px;font-family:inherit;cursor:pointer;
+    transition:background .12s,border-color .12s,color .12s;
+  }
+  button:hover{border-color:rgba(24,60,48,.22);background:#FBFCFA}
+  button.primary{background:var(--accent);border-color:transparent;color:#fff;font-weight:600}
+  button.primary:hover{background:var(--accent-deep);border-color:transparent}
+  button.ghost{background:var(--accent-soft);border-color:rgba(31,168,130,.28);color:#0E7A63}
+  button.ghost:hover{background:rgba(31,168,130,.18)}
+
+  /* 事件队列：定稿口径是浅色说明卡，不是终端黑块 */
+  .term{margin:auto 14px 0;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:92px;max-height:150px;overflow:auto}
+  .term-title{color:var(--faint);font-size:10px;letter-spacing:.02em;margin-bottom:6px}
+  .term-line{white-space:pre-wrap;color:var(--mid);font-size:10.5px;line-height:1.7}
+  .status{padding:10px 14px 14px;color:var(--faint);font-size:10px}
+  .status.err{color:var(--risk)}
+
+  .kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 14px 10px}
+  .kpi div{padding:8px 10px;border-radius:8px;background:var(--panel-2)}
+  .kpi em{display:block;font-style:normal;color:var(--faint);font-size:10px;margin-bottom:2px}
+  .kpi strong{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
+
+  table{width:100%;border-collapse:collapse;table-layout:fixed}
+  th,td{text-align:left;padding:7px 14px;font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  th{color:var(--faint);font-weight:400;font-size:9.5px;letter-spacing:.02em;border-bottom:1px solid var(--line)}
+  td{border-bottom:1px solid var(--line-soft)}
+  tr:last-child td{border-bottom:0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  td.step{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:10px}
+
+  .foot{display:flex;justify-content:space-between;margin-top:auto;padding:8px 14px;color:var(--faint);font-size:10px;border-top:1px solid var(--line-soft)}
+  code{background:var(--accent-soft);color:#0E7A63;padding:1px 5px;border-radius:4px;font-size:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand"><h1>采集演示</h1><span>TRACE SDK</span></div>
+      <div class="sub">点商品或按钮，右侧实时读本地 API 的真实数据；所有点击都会进事件流与回放</div>
+    </div>
+    <div class="conn"><span class="dot" id="dot"></span><span class="mono" id="apiBase">探测中…</span></div>
+  </header>
+
+  <div class="grid">
+    <section class="panel">
+      <div class="panel-head"><h2>模拟商城页</h2><span class="note">每个商品卡是一次 item.view</span></div>
+      <div class="goods">
+        <div class="item" data-ub-event="item.view" data-ub-props='{"sku":"SKU-1001","item":"手冲壶"}'>
+          <div class="sku-index mono">01</div>
+          <div class="meta"><b>手冲壶 600ml</b><span class="mono">SKU-1001 · 库存 32</span></div>
+          <div class="price num">199</div>
+        </div>
+        <div class="item" data-ub-event="item.view" data-ub-props='{"sku":"SKU-1002","item":"滤纸 100 张"}'>
+          <div class="sku-index mono">02</div>
+          <div class="meta"><b>滤纸 100 张</b><span class="mono">SKU-1002 · 库存 210</span></div>
+          <div class="price num">39</div>
+        </div>
+        <div class="item" data-ub-event="item.view" data-ub-props='{"sku":"SKU-1003","item":"电子秤"}'>
+          <div class="sku-index mono">03</div>
+          <div class="meta"><b>咖啡电子秤</b><span class="mono">SKU-1003 · 库存 8</span></div>
+          <div class="price num">129</div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="primary" data-ub-event="cart.add" data-ub-props='{"sku":"SKU-1001"}'>加入购物车</button>
+        <button data-ub-event="checkout.start">去结算</button>
+        <button data-ub-event="order.submit">提交订单</button>
+        <button data-ub-event="pay.success">完成支付</button>
+        <button class="ghost" id="runFlow">走一次完整下单</button>
+      </div>
+
+      <div class="term">
+        <div class="term-title">事件队列（SDK debug）</div>
+        <div class="term-line" id="log">等待第一条事件…</div>
+      </div>
+      <div class="status" id="status">正在探测本地 API…</div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>实时读数</h2><span class="note">窗口 7 天</span></div>
+      <div class="kpi">
+        <div><em>事件</em><strong id="kEvents">—</strong></div>
+        <div><em>用户</em><strong id="kUsers">—</strong></div>
+        <div><em>会话</em><strong id="kSessions">—</strong></div>
+      </div>
+      <table>
+        <colgroup><col style="width:46%"><col style="width:28%"><col style="width:26%"></colgroup>
+        <tr><th>漏斗步骤</th><th class="num">人数</th><th class="num">较上一步</th></tr>
+        <tbody id="funnelRows"></tbody>
+      </table>
+      <div class="foot"><span id="refreshAt">尚未刷新</span><span class="mono">每 5s</span></div>
+    </section>
+  </div>
+</div>
+
+<script src="https://fastly.jsdelivr.net/npm/rrweb@1.1.3/dist/rrweb.min.js"></script>
+<script src="ub.js"></script>
+<script>
+(function () {
+  // 端口按顺序试：本地 8100 优先，容器 8000 兜底
+  var CANDIDATES = ['http://127.0.0.1:8100', 'http://localhost:8000'];
+  var base = null;
+
+  function probe(i) {
+    if (i >= CANDIDATES.length) {
+      document.getElementById('status').innerHTML =
+        '未连上 API。先启动服务：<code>.\\run-local.ps1</code>';
+      document.getElementById('status').className = 'status err';
+      document.getElementById('dot').style.background = '#B4472E';
+      return;
+    }
+    fetch(CANDIDATES[i] + '/health')
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      .then(function () {
+        base = CANDIDATES[i];
+        document.getElementById('apiBase').textContent = base.replace('http://', '');
+        // 接入密钥：?key=ubk_xxx 传一次后存 localStorage；没有密钥时上报会被 401 拒绝
+        var KEY = new URLSearchParams(location.search).get('key') || localStorage.getItem('ub_key') || '';
+        if (KEY) localStorage.setItem('ub_key', KEY);
+        UB.init({ endpoint: base, appVersion: '1.0.0', apiKey: KEY, appId: 'demo', debug: true, replay: true });
+        if (!KEY) {
+          document.getElementById('status').innerHTML =
+            '缺少接入密钥：地址加 <code>?key=ubk_...</code>（见服务启动日志或 server/data/api_keys.json）';
+        }
+        hookLog();
+        refresh();
+        setInterval(refresh, 5000);
+      })
+      .catch(function () { probe(i + 1); });
+  }
+
+  function hookLog() {
+    var log = document.getElementById('log');
+    var orig = console.log;
+    console.log = function () {
+      var args = Array.prototype.slice.call(arguments);
+      if (args[0] === '[ub] queue') {
+        log.textContent = (args[1] + '  →  队列 ' + args[2]) + '\n' + log.textContent.split('\n').slice(0, 8).join('\n');
+      }
+      orig.apply(console, args);
+    };
+  }
+
+  function refresh() {
+    if (!base) return;
+    var st = document.getElementById('status');
+    Promise.all([
+      fetch(base + '/v1/events/overview?days=7').then(function (r) { return r.json(); }),
+      fetch(base + '/v1/funnel?steps=item.view,cart.add,checkout.start,order.submit,pay.success&days=7').then(function (r) { return r.json(); })
+    ]).then(function (res) {
+      var ov = res[0], fn = res[1];
+      document.getElementById('kEvents').textContent = ov.events.toLocaleString();
+      document.getElementById('kUsers').textContent = ov.users.toLocaleString();
+      document.getElementById('kSessions').textContent = ov.sessions.toLocaleString();
+      st.className = 'status';
+      st.textContent = '已连接 ' + base + '，事件按批上报';
+
+      var rows = document.getElementById('funnelRows');
+      rows.innerHTML = '';
+      fn.steps.forEach(function (s) {
+        var tr = document.createElement('tr');
+        var rate = s.step_rate === null ? '—' : (s.step_rate + '%');
+        tr.innerHTML = '<td class="step">' + s.event_name + '</td>' +
+          '<td class="num">' + s.users.toLocaleString() + '</td>' +
+          '<td class="num">' + rate + '</td>';
+        rows.appendChild(tr);
+      });
+      document.getElementById('refreshAt').textContent =
+        '最后刷新 ' + new Date().toLocaleTimeString();
+    }).catch(function (e) {
+      st.className = 'status err';
+      st.textContent = '读取失败：' + e.message;
+    });
+  }
+
+  document.getElementById('runFlow').addEventListener('click', function () {
+    var seq = ['item.view', 'cart.add', 'checkout.start', 'order.submit', 'pay.success'];
+    seq.forEach(function (name, i) {
+      setTimeout(function () { UB.track(name, { element_id: 'runFlow', sku: 'SKU-1001' }); }, i * 400);
+    });
+    setTimeout(refresh, 2600);
+  });
+
+  probe(0);
+})();
+</script>
+</body>
+</html>

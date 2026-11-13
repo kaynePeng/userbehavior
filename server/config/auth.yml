@@ -1,0 +1,11 @@
+# 接口鉴权总开关。
+#
+#   enabled: false            所有接口都不校验（本地开发/演示用，切勿用于对外环境）
+#   enabled: true, ingest: false  只放开设写接口（此时落库 app_id 记为 anonymous）
+#   enabled: true, read: false    只放开读接口（即使 trusted_tokens.yml 配了签发方也不校验）
+#
+# 改完保存即时生效，不用重启（按文件 mtime 热加载）。
+# 文件缺失或解析失败一律按「全开」处理——宁可多校验，也不静默放开。
+enabled: true
+ingest: true
+read: true
