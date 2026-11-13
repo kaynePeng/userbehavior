@@ -4,6 +4,17 @@
 
 三部分可独立发布：后端 `server/`（FastAPI + DuckDB）、前端 `web/`（React + Vite）、采集 SDK `sdk/`。第三方接入的完整步骤见 `docs/第三方接入指南.md`。
 
+## 拿到代码
+
+```powershell
+git clone https://gitee.com/pengkang_workspace/user-behavior-platform.git
+cd user-behavior-platform
+```
+
+仓库是单仓结构，`server/`、`web/`、`sdk/` 都在根下；`data`、`.venv`、`node_modules`、`dist`、本地账号文件 `server/config/users.yml` 已经在 `.gitignore` 里，clone 下来是干净的源码。接着按下面的「快速开始」装环境、起服务。
+
+> 如果按 `docs/目录规划.md` 拆成三个仓，把三个仓 clone 到同一父目录并分别命名为 `server` / `web` / `sdk` 即可，下文路径不用改；两个 `run-*.ps1` 属于工作区脚本，拆仓后要么手动执行第 2 段的 python 命令，要么从工作区 `scripts/` 拷过来。
+
 ## 快速开始
 
 ### 环境与端口
