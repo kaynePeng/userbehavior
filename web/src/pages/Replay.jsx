@@ -24,10 +24,12 @@ export default function Replay({ days, tick }) {
   const holder = useRef(null);
   const player = useRef(null);
 
-  // 默认选最新的一条（列表本身按时间倒序，recorder 也是最近这条录得最完整）
+  // 默认选最新的一条。不依赖接口排序：按 started_at 自己排一遍，否则会停在一条几十帧的旧录制上
   useEffect(() => {
     if (sid || !list.data?.items?.length) return;
-    setSid(list.data.items[0].session_id);
+    const sorted = [...list.data.items]
+      .sort((a, b) => String(b.started_at || '').localeCompare(String(a.started_at || '')));
+    setSid(sorted[0].session_id);
   }, [list.data, sid]);
 
   const detail = useApi(sid ? `/v1/replay/${sid}/events` : `/v1/replay/_none/events`, [sid, tick]);
@@ -164,7 +166,9 @@ export default function Replay({ days, tick }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
-  const current = (list.data?.items || []).find((i) => i.session_id === sid);
+  const items = [...(list.data?.items || [])]
+    .sort((a, b) => String(b.started_at || '').localeCompare(String(a.started_at || '')));
+  const current = items.find((i) => i.session_id === sid);
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[270px_1fr] gap-[14px] items-start">
@@ -181,7 +185,7 @@ export default function Replay({ days, tick }) {
           </div>
         ) : (
           <div className="flex flex-col gap-2 max-h-[72vh] overflow-auto pr-1">
-            {list.data.items.map((it) => {
+            {items.map((it) => {
               const on = it.session_id === sid;
               return (
                 <button

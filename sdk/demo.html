@@ -22,7 +22,7 @@
   }
   .mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:11px;letter-spacing:.01em}
   .num{font-variant-numeric:tabular-nums}
-  .wrap{max-width:1080px;margin:0 auto;padding:20px;min-height:100vh;display:flex;flex-direction:column}
+  .wrap{max-width:none;margin:0 auto;padding:14px 18px;height:100vh;overflow:hidden;display:flex;flex-direction:column}
 
   header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:12px}
   .brand{display:flex;align-items:baseline;gap:8px}
@@ -33,15 +33,20 @@
   .dot{width:6px;height:6px;border-radius:99px;background:var(--accent);box-shadow:0 0 8px var(--accent)}
   .dot.off{background:var(--risk);box-shadow:0 0 8px var(--risk)}
 
-  .grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;margin-top:14px;flex:1;align-items:start}
+  /* 录制窗口是宽扁的（1600×600）：三栏并排，整页一屏装下，不出纵向滚动 */
+  .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.42fr) minmax(0,1fr);gap:14px;margin-top:12px;flex:1;min-height:0;align-items:stretch}
+  @media (max-width:1100px){.grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
   @media (max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
-  .col{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .col{display:flex;flex-direction:column;gap:14px;min-width:0;min-height:0;overflow:hidden}
 
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
   .panel-head{display:flex;align-items:baseline;gap:8px;padding:12px 14px 8px}
   .panel-head h2{margin:0;font-size:12px;font-weight:600}
   .panel-head .note{color:var(--faint);font-size:10px}
   .panel-body{padding:0 14px 14px}
+
+  /* 回放窗口高度不固定：内容仍然装不下时整页等比缩放，绝不让它被截断 */
+  .wrap.fit-zoom{transform-origin:top left}
 
   /* ---------- 控制台表单 ---------- */
   .field{margin-bottom:9px}
@@ -223,7 +228,9 @@
           <div class="status" id="status">正在探测本地 API…</div>
         </div>
       </section>
+    </div>
 
+    <div class="col">
       <!-- ============ 商城场景 ============ -->
       <section class="panel">
         <div class="panel-head"><h2>模拟商城页</h2><span class="note">商品卡与按钮都靠 data-ub-event 声明式埋点</span></div>
@@ -252,6 +259,15 @@
           <button class="ghost" id="runFlow">走一次完整下单</button>
         </div>
       </section>
+
+      <!-- ============ 待发队列 ============ -->
+      <section class="panel" style="flex:1;min-height:0">
+        <div class="panel-head"><h2>待发队列</h2><span class="note">SDK debug 队列，3s 一批自动冲</span></div>
+        <div class="term" style="flex:1;min-height:0;max-height:none">
+          <div class="term-title"><span>队列</span><span class="mono" id="queueLen">0</span></div>
+          <div class="term-line" id="log">等待第一条事件…</div>
+        </div>
+      </section>
     </div>
 
     <div class="col">
@@ -265,16 +281,8 @@
         <div class="foot"><span id="txSummary">成功 0 · 失败 0 · 共 0 条</span><span class="mono">batch ≤ 40</span></div>
       </section>
 
-      <!-- ============ 队列 / 实时读数 ============ -->
-      <section class="panel">
-        <div class="panel-head"><h2>待发队列</h2><span class="note">SDK debug 队列，3s 一批自动冲</span></div>
-        <div class="term">
-          <div class="term-title"><span>队列</span><span class="mono" id="queueLen">0</span></div>
-          <div class="term-line" id="log">等待第一条事件…</div>
-        </div>
-      </section>
-
-      <section class="panel">
+      <!-- ============ 实时读数 ============ -->
+      <section class="panel" style="flex:1;min-height:0">
         <div class="panel-head"><h2>实时读数</h2><span class="note">窗口 7 天</span></div>
         <div class="kpi">
           <div><em>事件</em><strong id="kEvents">—</strong></div>
@@ -554,6 +562,35 @@
     });
   }
 })();
+</script>
+<script>
+/* 一屏装下：内容比窗口高时整页缩放，避免回放里被截掉下半截。
+   用 zoom 而不是 transform —— zoom 会参与布局，宽度会跟着重排铺满，不留白边。 */
+(function () {
+  var root = document.documentElement;
+  var wrap = document.querySelector('.wrap');
+  if (!wrap) return;
+  var timer = null;
+
+  function fit() {
+    root.style.zoom = '';
+    for (var i = 0; i < 3; i++) {
+      var need = wrap.scrollHeight;
+      var avail = window.innerHeight;
+      if (!need || need <= avail + 1) break;
+      var z = Math.max(0.62, avail / need);
+      var cur = parseFloat(root.style.zoom || '1') || 1;
+      root.style.zoom = String(cur * z);
+    }
+    wrap.classList.add('fit-zoom');
+  }
+
+  function schedule() { clearTimeout(timer); timer = setTimeout(fit, 120); }
+  fit();
+  window.addEventListener('resize', schedule);
+  // 内容会变（读数、回执、队列都在长），布局稳定后复议一次
+  [600, 1600, 3200].forEach(function (t) { setTimeout(fit, t); });
+}());
 </script>
 </body>
 </html>
