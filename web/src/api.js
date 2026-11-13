@@ -74,7 +74,8 @@ export const patchUser = (username, payload) =>
 export const deleteUser = (username) =>
   api(`/v1/accounts/${encodeURIComponent(username)}`, { method: 'DELETE' });
 
-/** 极简取数 hook：给 path + 变化就重取 */
+/** 极简取数 hook：给 path + 变化就重取。path 传 null/空串表示"还没有要取的目标"，
+ *  此时不发请求（避免用 /_none 这类哨兵路径去撞 404，把控制台刷红）。 */
 export function useApi(path, deps = []) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -83,6 +84,15 @@ export function useApi(path, deps = []) {
 
   useEffect(() => {
     alive.current = true;
+    if (!path) {
+      // 没有目标就没有数据，也不该有 loading / error
+      setData(null);
+      setError(null);
+      setLoading(false);
+      return () => {
+        alive.current = false;
+      };
+    }
     setLoading(true);
     api(path)
       .then((d) => {

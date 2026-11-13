@@ -23,7 +23,7 @@ export default function Live({ days, tick }) {
   const stream = useApi('/v1/events/recent?limit=8', [streamTick]);
 
   const [sel, setSel] = useState(null);
-  const timeline = useApi(sel ? `/v1/sessions/${sel}/timeline` : `/v1/sessions/none/timeline`, [sel]);
+  const timeline = useApi(sel ? `/v1/sessions/${sel}/timeline` : null, [sel]);
 
   const trendOption = useMemo(() => {
     const pts = dropPartialDay(trend.data?.points);

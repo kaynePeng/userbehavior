@@ -1273,7 +1273,7 @@ function Users({ days, tick }) {
   const [input, setInput] = useState(start);
   const [uid, setUid] = useState(start);
   const { data, loading, error } = useApi(
-    uid ? `/v1/users/${uid}?days=${days}` : `/v1/users/_none?days=${days}`,
+    uid ? `/v1/users/${uid}?days=${days}` : null,
     [uid, tick, days]
   );
 

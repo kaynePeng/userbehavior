@@ -34,7 +34,7 @@ export default function Replay({ days, tick }) {
     setSid(sorted[0].session_id);
   }, [list.data, sid]);
 
-  const detail = useApi(sid ? `/v1/replay/${sid}/events` : `/v1/replay/_none/events`, [sid, tick]);
+  const detail = useApi(sid ? `/v1/replay/${sid}/events` : null, [sid, tick]);
 
   useEffect(() => {
     setReady(false);
