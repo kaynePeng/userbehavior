@@ -11,7 +11,7 @@
     --line:rgba(24,60,48,.12); --line-soft:rgba(24,60,48,.06); --track:rgba(24,60,48,.08);
     --ink:#1B2E26; --mid:#3F564B; --faint:#73887D;
     --accent:#1FA882; --accent-deep:#0E7A63; --accent-soft:rgba(31,168,130,.12);
-    --risk:#E05C78;
+    --risk:#E05C78; --warn:#D98A26;
   }
   *{box-sizing:border-box}
   body{
@@ -22,7 +22,7 @@
   }
   .mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:11px;letter-spacing:.01em}
   .num{font-variant-numeric:tabular-nums}
-  .wrap{max-width:1000px;margin:0 auto;padding:20px;min-height:100vh;display:flex;flex-direction:column}
+  .wrap{max-width:1080px;margin:0 auto;padding:20px;min-height:100vh;display:flex;flex-direction:column}
 
   header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:12px}
   .brand{display:flex;align-items:baseline;gap:8px}
@@ -31,9 +31,11 @@
   .sub{margin:5px 0 0;color:var(--mid);font-size:11px}
   .conn{display:flex;align-items:center;gap:6px;color:var(--mid);font-size:11px}
   .dot{width:6px;height:6px;border-radius:99px;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+  .dot.off{background:var(--risk);box-shadow:0 0 8px var(--risk)}
 
-  .grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px;margin-top:14px;flex:1}
-  @media (max-width:700px){.grid{grid-template-columns:minmax(0,1fr)}}
+  .grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;margin-top:14px;flex:1;align-items:start}
+  @media (max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+  .col{display:flex;flex-direction:column;gap:14px;min-width:0}
 
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
   .panel-head{display:flex;align-items:baseline;gap:8px;padding:12px 14px 8px}
@@ -41,34 +43,81 @@
   .panel-head .note{color:var(--faint);font-size:10px}
   .panel-body{padding:0 14px 14px}
 
-  .goods{padding:0 12px 4px;display:flex;flex-direction:column;gap:8px}
-  .item{display:flex;align-items:center;gap:12px;padding:10px 12px;border:0;border-radius:8px;background:var(--panel-2);cursor:pointer;transition:background .12s}
-  .item:hover{background:#EAF0EC}
-  .sku-index{width:22px;color:var(--faint);font-size:10px;background:none;border:0}
-  .meta{flex:1;min-width:0}
-  .meta b{display:block;font-size:12px;font-weight:600}
-  .meta span{color:var(--mid);font-size:10px}
-  .price{color:var(--ink);font-size:11.5px;font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
-  .price::before{content:"¥ ";color:var(--faint);font-size:10px}
+  /* ---------- 控制台表单 ---------- */
+  .field{margin-bottom:9px}
+  .label{display:block;color:var(--faint);font-size:10px;margin-bottom:4px}
+  .row{display:flex;gap:8px;align-items:center}
+  .row > *{min-width:0}
+  input,select,textarea{
+    width:100%;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);
+    border-radius:6px;font:inherit;font-size:11px;padding:6px 8px;
+    transition:border-color .12s,background .12s;
+  }
+  input,select{height:29px}
+  textarea{min-height:52px;resize:vertical;font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:10.5px;line-height:1.6}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(31,168,130,.5);background:#fff}
+  input::placeholder,textarea::placeholder{color:rgba(115,136,125,.7)}
 
-  .actions{display:flex;gap:8px;flex-wrap:wrap;padding:12px 14px}
   button{
     border:1px solid var(--line);background:#fff;color:var(--ink);
-    height:30px;padding:0 12px;border-radius:7px;font-size:11px;font-family:inherit;cursor:pointer;
-    transition:background .12s,border-color .12s,color .12s;
+    height:29px;padding:0 11px;border-radius:6px;font-size:11px;font-family:inherit;cursor:pointer;
+    transition:background .12s,border-color .12s,color .12s;white-space:nowrap;
   }
   button:hover{border-color:rgba(24,60,48,.22);background:#FBFCFA}
   button.primary{background:var(--accent);border-color:transparent;color:#fff;font-weight:600}
   button.primary:hover{background:var(--accent-deep);border-color:transparent}
   button.ghost{background:var(--accent-soft);border-color:rgba(31,168,130,.28);color:#0E7A63}
   button.ghost:hover{background:rgba(31,168,130,.18)}
+  button.mini{height:24px;padding:0 8px;font-size:10px}
 
-  /* 事件队列：定稿口径是浅色说明卡，不是终端黑块 */
-  .term{margin:auto 14px 14px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:92px;flex:1;overflow:auto}
-  .term-title{color:var(--faint);font-size:10px;letter-spacing:.02em;margin-bottom:6px}
+  .hint{color:var(--faint);font-size:10px;line-height:1.55}
+  .hint code{background:var(--accent-soft);color:var(--accent-deep);padding:1px 4px;border-radius:3px;font-size:9.5px}
+
+  .sep{height:1px;background:var(--line-soft);margin:12px -14px}
+
+  .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+  .chip{
+    border:1px solid var(--line);background:#fff;color:var(--mid);border-radius:99px;
+    height:23px;padding:0 9px;font-size:10px;cursor:pointer;
+    font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;
+    transition:all .12s;
+  }
+  .chip:hover{border-color:rgba(31,168,130,.45);color:var(--accent-deep);background:var(--accent-soft)}
+  .chip.on{border-color:rgba(31,168,130,.5);color:var(--accent-deep);background:var(--accent-soft)}
+
+  .ids{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px}
+  .ids div{min-width:0}
+  .ids em{font-style:normal;display:block;color:var(--faint);font-size:9.5px}
+  .ids b{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:10.5px;font-weight:400;color:var(--mid);
+    display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+
+  /* ---------- 商城场景 ---------- */
+  .goods{padding:0 12px 4px;display:flex;flex-direction:column;gap:8px}
+  .item{display:flex;align-items:center;gap:12px;padding:10px 12px;border:0;border-radius:8px;background:var(--panel-2);cursor:pointer;transition:background .12s}
+  .item:hover{background:#EAF0EC}
+  .sku-index{width:22px;color:var(--faint);font-size:10px}
+  .meta{flex:1;min-width:0}
+  .meta b{display:block;font-size:12px;font-weight:600}
+  .meta span{color:var(--mid);font-size:10px}
+  .price{color:var(--ink);font-size:11.5px;font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
+  .price::before{content:"¥ ";color:var(--faint);font-size:10px}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;padding:12px 14px}
+
+  /* ---------- 队列 / 回执 ---------- */
+  .term{margin:0 14px 14px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:92px;max-height:196px;overflow:auto}
+  .term-title{color:var(--faint);font-size:10px;letter-spacing:.02em;margin-bottom:6px;display:flex;justify-content:space-between}
   .term-line{white-space:pre-wrap;color:var(--mid);font-size:10.5px;line-height:1.7}
-  .status{padding:10px 14px 14px;color:var(--faint);font-size:10px}
-  .status.err{color:var(--risk)}
+
+  .receipts{padding:0 14px 4px;max-height:196px;overflow:auto}
+  .receipt{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line-soft);font-size:10.5px}
+  .receipt:last-child{border-bottom:0}
+  .receipt time{color:var(--faint);font-family:ui-monospace,Consolas,monospace;font-size:9.5px;width:58px;flex:none}
+  .receipt .badge{flex:none;width:34px;text-align:center;border-radius:4px;font-size:9.5px;padding:1px 0;font-family:ui-monospace,Consolas,monospace}
+  .badge.ok{background:var(--accent-soft);color:var(--accent-deep)}
+  .badge.bad{background:rgba(224,92,120,.12);color:var(--risk)}
+  .receipt .txt{flex:1;min-width:0;color:var(--mid);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .receipt .ms{color:var(--faint);font-family:ui-monospace,Consolas,monospace;font-size:9.5px;flex:none}
+  .empty{color:var(--faint);font-size:10.5px;padding:10px 0}
 
   .kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 14px 10px}
   .kpi div{padding:8px 10px;border-radius:8px;background:var(--panel-2)}
@@ -76,10 +125,8 @@
   .kpi strong{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
 
   table{width:100%;border-collapse:collapse;table-layout:fixed}
-  /* 两栏时右列要撑满：表格行按内容高度排，脚注贴底，避免行被拉高 */
   .panel > table{flex:0 0 auto}
   .panel > table tbody{vertical-align:top}
-  .foot{margin-top:auto}
   th,td{text-align:left;padding:7px 14px;font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   th{color:var(--faint);font-weight:400;font-size:9.5px;letter-spacing:.02em;border-bottom:1px solid var(--line)}
   td{border-bottom:1px solid var(--line-soft)}
@@ -88,6 +135,8 @@
   td.step{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:10px}
 
   .foot{display:flex;justify-content:space-between;margin-top:auto;padding:8px 14px;color:var(--faint);font-size:10px;border-top:1px solid var(--line-soft)}
+  .status{padding:0 14px 12px;color:var(--faint);font-size:10px}
+  .status.err{color:var(--risk)}
   code{background:var(--accent-soft);color:#0E7A63;padding:1px 5px;border-radius:4px;font-size:10px}
 </style>
 </head>
@@ -96,61 +145,150 @@
   <header>
     <div>
       <div class="brand"><h1>采集演示</h1><span>TRACE SDK</span></div>
-      <div class="sub">点商品或按钮，右侧实时读本地 API 的真实数据；所有点击都会进事件流与回放</div>
+      <div class="sub">左边这页就是采集源：页面本身、商品卡、按钮、自定义事件都会进同一套事件流与回放</div>
     </div>
     <div class="conn"><span class="dot" id="dot"></span><span class="mono" id="apiBase">探测中…</span></div>
   </header>
 
   <div class="grid">
-    <section class="panel">
-      <div class="panel-head"><h2>模拟商城页</h2><span class="note">每个商品卡是一次 item.view</span></div>
-      <div class="goods">
-        <div class="item" data-ub-event="item.view" data-ub-props='{"sku":"SKU-1001","item":"手冲壶"}'>
-          <div class="sku-index mono">01</div>
-          <div class="meta"><b>手冲壶 600ml</b><span class="mono">SKU-1001 · 库存 32</span></div>
-          <div class="price num">199</div>
-        </div>
-        <div class="item" data-ub-event="item.view" data-ub-props='{"sku":"SKU-1002","item":"滤纸 100 张"}'>
-          <div class="sku-index mono">02</div>
-          <div class="meta"><b>滤纸 100 张</b><span class="mono">SKU-1002 · 库存 210</span></div>
-          <div class="price num">39</div>
-        </div>
-        <div class="item" data-ub-event="item.view" data-ub-props='{"sku":"SKU-1003","item":"电子秤"}'>
-          <div class="sku-index mono">03</div>
-          <div class="meta"><b>咖啡电子秤</b><span class="mono">SKU-1003 · 库存 8</span></div>
-          <div class="price num">129</div>
-        </div>
-      </div>
+    <div class="col">
+      <!-- ============ 采集控制台 ============ -->
+      <section class="panel">
+        <div class="panel-head"><h2>采集控制台</h2><span class="note">改完点「应用」，立刻对后续事件生效</span></div>
+        <div class="panel-body">
+          <div class="row" style="gap:8px">
+            <div style="flex:1.4">
+              <span class="label">上报地址</span>
+              <input id="fEndpoint" class="mono" value="http://127.0.0.1:8100" spellcheck="false">
+            </div>
+            <div style="flex:1.2">
+              <span class="label">接入密钥 X-API-Key</span>
+              <input id="fKey" class="mono" placeholder="ubk_xxx" spellcheck="false">
+            </div>
+            <div style="flex:.7">
+              <span class="label">应用 X-App-Id</span>
+              <input id="fApp" class="mono" value="demo" spellcheck="false">
+            </div>
+            <div style="flex:none;padding-top:15px;display:flex;gap:6px">
+              <button class="primary" id="applyCfg">应用</button>
+            </div>
+          </div>
+          <div class="hint" id="cfgHint">密钥在 <code>server/data/api_keys.json</code>，或服务启动日志里；也可用地址参数 <code>?key=ubk_...</code> 带一次。</div>
 
-      <div class="actions">
-        <button class="primary" data-ub-event="cart.add" data-ub-props='{"sku":"SKU-1001"}'>加入购物车</button>
-        <button data-ub-event="checkout.start">去结算</button>
-        <button data-ub-event="order.submit">提交订单</button>
-        <button data-ub-event="pay.success">完成支付</button>
-        <button class="ghost" id="runFlow">走一次完整下单</button>
-      </div>
+          <div class="sep"></div>
 
-      <div class="term">
-        <div class="term-title">事件队列（SDK debug）</div>
-        <div class="term-line" id="log">等待第一条事件…</div>
-      </div>
-      <div class="status" id="status">正在探测本地 API…</div>
-    </section>
+          <div class="row">
+            <div style="flex:1">
+              <span class="label">用户身份 identify</span>
+              <input id="fUser" class="mono" placeholder="u_1024" spellcheck="false">
+            </div>
+            <div style="flex:none;padding-top:15px;display:flex;gap:6px">
+              <button id="btnIdentify">识别</button>
+              <button id="btnAnon" class="mini" style="height:29px;padding:0 9px">恢复匿名</button>
+            </div>
+          </div>
+          <div class="ids">
+            <div><em>user_id</em><b id="idUser">—</b></div>
+            <div><em>anon_id</em><b id="idAnon">—</b></div>
+            <div><em>session_id</em><b id="idSession">—</b></div>
+          </div>
 
-    <section class="panel">
-      <div class="panel-head"><h2>实时读数</h2><span class="note">窗口 7 天</span></div>
-      <div class="kpi">
-        <div><em>事件</em><strong id="kEvents">—</strong></div>
-        <div><em>用户</em><strong id="kUsers">—</strong></div>
-        <div><em>会话</em><strong id="kSessions">—</strong></div>
-      </div>
-      <table>
-        <colgroup><col style="width:46%"><col style="width:28%"><col style="width:26%"></colgroup>
-        <tr><th>漏斗步骤</th><th class="num">人数</th><th class="num">较上一步</th></tr>
-        <tbody id="funnelRows"></tbody>
-      </table>
-      <div class="foot"><span id="refreshAt">尚未刷新</span><span class="mono">每 5s</span></div>
-    </section>
+          <div class="sep"></div>
+
+          <div class="row" style="align-items:flex-start">
+            <div style="flex:1">
+              <span class="label">事件名</span>
+              <input id="fEvent" class="mono" value="demo.custom" spellcheck="false">
+              <span class="label" style="margin-top:8px">props（JSON，可空）</span>
+              <textarea id="fProps" class="mono" spellcheck="false" placeholder='{"sku":"SKU-1001","value":199}'></textarea>
+              <div class="chips">
+                <button class="chip" data-ev="page.view">page.view</button>
+                <button class="chip" data-ev="item.view">item.view</button>
+                <button class="chip" data-ev="cart.add">cart.add</button>
+                <button class="chip" data-ev="checkout.start">checkout.start</button>
+                <button class="chip" data-ev="order.submit">order.submit</button>
+                <button class="chip" data-ev="pay.success">pay.success</button>
+              </div>
+            </div>
+            <div style="flex:none;width:150px">
+              <span class="label">批量条数</span>
+              <input id="fBatch" type="number" min="1" max="200" value="20" class="num">
+              <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+                <button class="primary" id="btnSend">发一条</button>
+                <button id="btnBatch">批量发送</button>
+              </div>
+            </div>
+          </div>
+          <div class="hint" style="margin-top:6px">批量发送会一次入队 N 条 <code>demo.batch</code>（带随机 sku / 金额），用来快速给看板喂数据。</div>
+          <div class="status" id="status">正在探测本地 API…</div>
+        </div>
+      </section>
+
+      <!-- ============ 商城场景 ============ -->
+      <section class="panel">
+        <div class="panel-head"><h2>模拟商城页</h2><span class="note">商品卡与按钮都靠 data-ub-event 声明式埋点</span></div>
+        <div class="goods">
+          <div class="item" data-ub-event="item.view" data-ub-props='{"sku":"SKU-1001","item":"手冲壶"}'>
+            <div class="sku-index mono">01</div>
+            <div class="meta"><b>手冲壶 600ml</b><span class="mono">SKU-1001 · 库存 32</span></div>
+            <div class="price num">199</div>
+          </div>
+          <div class="item" data-ub-event="item.view" data-ub-props='{"sku":"SKU-1002","item":"滤纸 100 张"}'>
+            <div class="sku-index mono">02</div>
+            <div class="meta"><b>滤纸 100 张</b><span class="mono">SKU-1002 · 库存 210</span></div>
+            <div class="price num">39</div>
+          </div>
+          <div class="item" data-ub-event="item.view" data-ub-props='{"sku":"SKU-1003","item":"电子秤"}'>
+            <div class="sku-index mono">03</div>
+            <div class="meta"><b>咖啡电子秤</b><span class="mono">SKU-1003 · 库存 8</span></div>
+            <div class="price num">129</div>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="primary" data-ub-event="cart.add" data-ub-props='{"sku":"SKU-1001"}'>加入购物车</button>
+          <button data-ub-event="checkout.start">去结算</button>
+          <button data-ub-event="order.submit">提交订单</button>
+          <button data-ub-event="pay.success">完成支付</button>
+          <button class="ghost" id="runFlow">走一次完整下单</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <!-- ============ 上报回执 ============ -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>上报回执</h2><span class="note">每批 /v1/collect 的真实响应</span>
+          <button class="mini" id="btnClear" style="margin-left:auto">清空</button>
+        </div>
+        <div class="receipts" id="receipts"><div class="empty">还没有上报记录。点上面「发一条」看看。</div></div>
+        <div class="foot"><span id="txSummary">成功 0 · 失败 0 · 共 0 条</span><span class="mono">batch ≤ 40</span></div>
+      </section>
+
+      <!-- ============ 队列 / 实时读数 ============ -->
+      <section class="panel">
+        <div class="panel-head"><h2>待发队列</h2><span class="note">SDK debug 队列，3s 一批自动冲</span></div>
+        <div class="term">
+          <div class="term-title"><span>队列</span><span class="mono" id="queueLen">0</span></div>
+          <div class="term-line" id="log">等待第一条事件…</div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>实时读数</h2><span class="note">窗口 7 天</span></div>
+        <div class="kpi">
+          <div><em>事件</em><strong id="kEvents">—</strong></div>
+          <div><em>用户</em><strong id="kUsers">—</strong></div>
+          <div><em>会话</em><strong id="kSessions">—</strong></div>
+        </div>
+        <table>
+          <colgroup><col style="width:46%"><col style="width:28%"><col style="width:26%"></colgroup>
+          <tr><th>漏斗步骤</th><th class="num">人数</th><th class="num">较上一步</th></tr>
+          <tbody id="funnelRows"></tbody>
+        </table>
+        <div class="foot"><span id="refreshAt">尚未刷新</span><span class="mono">每 5s</span></div>
+      </section>
+    </div>
   </div>
 </div>
 
@@ -161,86 +299,154 @@
   // 端口按顺序试：本地 8100 优先，容器 8000 兜底
   var CANDIDATES = ['http://127.0.0.1:8100', 'http://localhost:8000'];
   var base = null;
+  var tx = { ok: 0, fail: 0, rows: [] };
 
+  function $(id) { return document.getElementById(id); }
+
+  /* ---------- 回执：包一层 fetch，只截 /v1/collect ---------- */
+  var rawFetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    var url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (!/\/v1\/collect$/.test(url)) return rawFetch(input, init);
+    var t0 = performance.now();
+    var count = 0;
+    try { count = (JSON.parse(init && init.body).events || []).length; } catch (e) {}
+    return rawFetch(input, init).then(function (res) {
+      addReceipt(res.status, count, Math.round(performance.now() - t0), res.ok);
+      return res;
+    }, function (err) {
+      addReceipt(0, count, Math.round(performance.now() - t0), false, String(err && err.message || err));
+      throw err;
+    });
+  };
+
+  function clock() {
+    var d = new Date();
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2);
+  }
+
+  function addReceipt(status, count, ms, ok, msg) {
+    if (ok) tx.ok += count; else tx.fail += count;
+    tx.rows.unshift({ t: clock(), status: status, count: count, ms: ms, ok: ok, msg: msg });
+    tx.rows = tx.rows.slice(0, 30);
+    renderReceipts();
+  }
+
+  function renderReceipts() {
+    var box = $('receipts');
+    if (!tx.rows.length) { box.innerHTML = '<div class="empty">还没有上报记录。点上面「发一条」看看。</div>'; }
+    else {
+      box.innerHTML = tx.rows.map(function (r) {
+        var label = r.status ? String(r.status) : '—';
+        return '<div class="receipt">' +
+          '<time>' + r.t + '</time>' +
+          '<span class="badge ' + (r.ok ? 'ok' : 'bad') + '">' + label + '</span>' +
+          '<span class="txt">' + (r.count ? r.count + ' 条事件' : '空批次') + (r.msg ? ' · ' + escapeHtml(r.msg) : '') + '</span>' +
+          '<span class="ms">' + r.ms + 'ms</span>' +
+        '</div>';
+      }).join('');
+    }
+    $('txSummary').textContent = '成功 ' + tx.ok + ' · 失败 ' + tx.fail + ' · 共 ' + (tx.ok + tx.fail) + ' 条';
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c];
+    });
+  }
+
+  /* ---------- 连接探测 ---------- */
   function probe(i) {
     if (i >= CANDIDATES.length) {
-      document.getElementById('status').innerHTML =
-        '未连上 API。先启动服务：<code>.\\run-local.ps1</code>';
-      document.getElementById('status').className = 'status err';
-      document.getElementById('dot').style.background = '#B4472E';
+      $('status').innerHTML = '未连上 API。先启动服务：<code>.\\server\\run.py</code>';
+      $('status').className = 'status err';
+      $('dot').className = 'dot off';
       return;
     }
     fetch(CANDIDATES[i] + '/health')
       .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
       .then(function () {
         base = CANDIDATES[i];
-        document.getElementById('apiBase').textContent = base.replace('http://', '');
-        // 接入密钥：?key=ubk_xxx 传一次后存 localStorage；没有密钥时上报会被 401 拒绝
-        var KEY = new URLSearchParams(location.search).get('key') || localStorage.getItem('ub_key') || '';
-        if (KEY) localStorage.setItem('ub_key', KEY);
-        UB.init({ endpoint: base, appVersion: '1.0.0', apiKey: KEY, appId: 'demo', debug: true, replay: true });
-        if (!KEY) {
-          document.getElementById('status').innerHTML =
-            '缺少接入密钥：地址加 <code>?key=ubk_...</code>（见服务启动日志或 server/data/api_keys.json）';
+        $('apiBase').textContent = base.replace('http://', '');
+        $('dot').className = 'dot';
+        $('status').className = 'status';
+        $('status').textContent = '已连接 ' + base + '，事件按批上报';
+        $('fEndpoint').value = localStorage.getItem('ub_endpoint') || base;
+        var k = new URLSearchParams(location.search).get('key') || localStorage.getItem('ub_key') || '';
+        if (k) localStorage.setItem('ub_key', k);
+        $('fKey').value = k;
+        $('fApp').value = localStorage.getItem('ub_appid') || 'demo';
+        applyCfg();
+        if (!k) {
+          $('cfgHint').innerHTML = '还没有密钥，上报会被 401 拒绝。把密钥填进上面输入框点「应用」，或地址加 <code>?key=ubk_...</code> 带一次。';
         }
-        hookLog();
         refresh();
         setInterval(refresh, 5000);
       })
       .catch(function () { probe(i + 1); });
   }
 
+  function applyCfg() {
+    var endpoint = $('fEndpoint').value.trim() || base || CANDIDATES[0];
+    var key = $('fKey').value.trim();
+    var appId = $('fApp').value.trim() || 'demo';
+    localStorage.setItem('ub_endpoint', endpoint);
+    localStorage.setItem('ub_appid', appId);
+    if (key) localStorage.setItem('ub_key', key);
+    UB.init({ endpoint: endpoint, appVersion: '1.0.0', apiKey: key || null, appId: appId, replay: true, debug: true });
+    renderIds();
+  }
+
+  /* ---------- 身份 ---------- */
+  function renderIds() {
+    $('idUser').textContent = UB.userId() || '—';
+    $('idAnon').textContent = UB.anonId() || '—';
+    $('idSession').textContent = UB.sessionId() || '—';
+  }
+
+  /* ---------- 队列观察 ---------- */
   function hookLog() {
-    var log = document.getElementById('log');
+    var log = $('log');
     var orig = console.log;
     console.log = function () {
       var args = Array.prototype.slice.call(arguments);
       if (args[0] === '[ub] queue') {
-        log.textContent = (args[1] + '  →  队列 ' + args[2]) + '\n' + log.textContent.split('\n').slice(0, 8).join('\n');
+        $('queueLen').textContent = args[2];
+        log.textContent = (args[1] + '  →  队列 ' + args[2]) + '\n' +
+          log.textContent.split('\n').slice(0, 9).join('\n');
       }
       orig.apply(console, args);
     };
   }
 
+  /* ---------- 实时读数 ---------- */
   function refresh() {
     if (!base) return;
-    var st = document.getElementById('status');
+    var st = $('status');
     Promise.all([
-      fetch(base + '/v1/events/overview?days=7').then(function (r) {
-        if (!r.ok) throw new Error(r.status);
-        return r.json();
-      }),
-      fetch(base + '/v1/funnel?steps=item.view,cart.add,checkout.start,order.submit,pay.success&days=7').then(function (r) {
-        if (!r.ok) throw new Error(r.status);
-        return r.json();
-      })
+      fetch(base + '/v1/events/overview?days=7').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }),
+      fetch(base + '/v1/funnel?steps=item.view,cart.add,checkout.start,order.submit,pay.success&days=7').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     ]).then(function (res) {
       var ov = res[0], fn = res[1];
-      document.getElementById('kEvents').textContent = ov.events.toLocaleString();
-      document.getElementById('kUsers').textContent = ov.users.toLocaleString();
-      document.getElementById('kSessions').textContent = ov.sessions.toLocaleString();
-      st.className = 'status';
-      st.textContent = '已连接 ' + base + '，事件按批上报';
-
-      var rows = document.getElementById('funnelRows');
+      $('kEvents').textContent = ov.events.toLocaleString();
+      $('kUsers').textContent = ov.users.toLocaleString();
+      $('kSessions').textContent = ov.sessions.toLocaleString();
+      var rows = $('funnelRows');
       rows.innerHTML = '';
       fn.steps.forEach(function (s) {
         var tr = document.createElement('tr');
-        var rate = s.step_rate === null ? '—' : (s.step_rate + '%');
         tr.innerHTML = '<td class="step">' + s.event_name + '</td>' +
           '<td class="num">' + s.users.toLocaleString() + '</td>' +
-          '<td class="num">' + rate + '</td>';
+          '<td class="num">' + (s.step_rate === null ? '—' : s.step_rate + '%') + '</td>';
         rows.appendChild(tr);
       });
-      document.getElementById('refreshAt').textContent =
-        '最后刷新 ' + new Date().toLocaleTimeString();
+      $('refreshAt').textContent = '最后刷新 ' + new Date().toLocaleTimeString();
     }).catch(function () {
       // 读数接口要登录态；演示页没有 cookie 时读不到。这不是故障，别 show 成红色报错。
       st.className = 'status';
       st.textContent = '已连接 ' + base + '，事件按批上报';
-      document.getElementById('refreshAt').textContent = '读数需登录后在看板查看';
-      // 右列不能空着：占位五行骨架，数字用「—」，看起来仍然是完整的漏斗表
-      var rows = document.getElementById('funnelRows');
+      $('refreshAt').textContent = '读数需登录后在看板查看';
+      var rows = $('funnelRows');
       if (!rows.children.length) {
         ['item.view', 'cart.add', 'checkout.start', 'order.submit', 'pay.success'].forEach(function (n) {
           var tr = document.createElement('tr');
@@ -251,14 +457,88 @@
     });
   }
 
-  document.getElementById('runFlow').addEventListener('click', function () {
-    var seq = ['item.view', 'cart.add', 'checkout.start', 'order.submit', 'pay.success'];
-    seq.forEach(function (name, i) {
+  /* ---------- 交互 ---------- */
+  $('applyCfg').addEventListener('click', function () {
+    applyCfg();
+    $('status').className = 'status';
+    $('status').textContent = '配置已应用：' + $('fEndpoint').value.trim() + ' · app=' + $('fApp').value.trim();
+  });
+
+  $('btnIdentify').addEventListener('click', function () {
+    var v = $('fUser').value.trim();
+    if (!v) { $('fUser').focus(); return; }
+    UB.identify(v);
+    renderIds();
+    $('status').className = 'status';
+    $('status').textContent = '已识别为 ' + v + '，后续事件都带这个 user_id';
+  });
+
+  $('btnAnon').addEventListener('click', function () {
+    // SDK 没有公开的「退登录」，这里只清空输入提示用户刷新页面重新匿名
+    $('fUser').value = '';
+    $('status').className = 'status';
+    $('status').textContent = '已清空输入框；要让事件回到匿名态，刷新页面即可（anon_id 不变）';
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (c) {
+    c.addEventListener('click', function () {
+      $('fEvent').value = c.getAttribute('data-ev');
+      document.querySelectorAll('.chip').forEach(function (x) { x.classList.remove('on'); });
+      c.classList.add('on');
+    });
+  });
+
+  function readProps() {
+    var raw = $('fProps').value.trim();
+    if (!raw) return {};
+    try { return JSON.parse(raw); }
+    catch (e) {
+      $('status').className = 'status err';
+      $('status').textContent = 'props 不是合法 JSON：' + e.message;
+      return null;
+    }
+  }
+
+  $('btnSend').addEventListener('click', function () {
+    var p = readProps();
+    if (p === null) return;
+    var name = $('fEvent').value.trim() || 'demo.custom';
+    UB.track(name, p);
+    UB.flush();
+    $('status').className = 'status';
+    $('status').textContent = '已发送 ' + name + '（1 条）';
+  });
+
+  $('btnBatch').addEventListener('click', function () {
+    var n = Math.max(1, Math.min(200, Number($('fBatch').value) || 20));
+    var skus = ['SKU-1001', 'SKU-1002', 'SKU-1003'];
+    for (var i = 0; i < n; i++) {
+      UB.track('demo.batch', {
+        element_id: 'batchBtn',
+        sku: skus[i % skus.length],
+        value: 20 + ((Math.random() * 300) | 0),
+        seq: i + 1
+      });
+    }
+    UB.flush();
+    $('status').className = 'status';
+    $('status').textContent = '已入队 ' + n + ' 条 demo.batch，正在分批上报';
+  });
+
+  $('btnClear').addEventListener('click', function () {
+    tx = { ok: 0, fail: 0, rows: [] };
+    renderReceipts();
+  });
+
+  $('runFlow').addEventListener('click', function () {
+    ['item.view', 'cart.add', 'checkout.start', 'order.submit', 'pay.success'].forEach(function (name, i) {
       setTimeout(function () { UB.track(name, { element_id: 'runFlow', sku: 'SKU-1001' }); }, i * 400);
     });
     setTimeout(refresh, 2600);
   });
 
+  hookLog();
+  renderReceipts();
   probe(0);
 
   // 录回放用的自动演示：?auto=1 时按脚本自己点一遍，便于用无头浏览器在指定窗口尺寸下录制
@@ -266,7 +546,7 @@
     var plan = ['加入购物车', '去结算', '提交订单', '完成支付', '走一次完整下单'];
     plan.forEach(function (label, i) {
       setTimeout(function () {
-        if (label === '走一次完整下单') { document.getElementById('runFlow').click(); return; }
+        if (label === '走一次完整下单') { $('runFlow').click(); return; }
         var btn = Array.prototype.slice.call(document.querySelectorAll('.actions button'))
           .filter(function (b) { return b.textContent.trim() === label; })[0];
         if (btn) btn.click();

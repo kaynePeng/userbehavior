@@ -64,10 +64,10 @@ cd web; npm install; npm run dev        # 首次装依赖
 ### 起采集演示页（可选，8080）
 
 ```powershell
-cd sdk; python -m http.server 8080
+python sdk/serve.py           # 静态服务，默认 8080；起之前会先探端口
 ```
 
-打开 `http://127.0.0.1:8080/demo.html?key=<接入密钥>`，点几下就能在看板和回放里看到数据。
+打开 `http://127.0.0.1:8080/demo.html?key=<接入密钥>`。页面左侧是「采集控制台」：上报地址、密钥、App-Id 可改，还能 identify 用户、发自定义事件、批量造数；右侧「上报回执」逐批显示 `/v1/collect` 的状态码、条数与耗时，401 还是服务挂了当场能分清。点几下就能在看板和回放里看到数据。
 
 ### 一键起
 
@@ -345,7 +345,7 @@ userbehavior/
 │  ├─ src/index.css、tailwind.config.js、vite.config.js
 │  └─ preview/             页面截图
 │
-├─ sdk/                    ub.js + demo.html（建议独立成仓）
+├─ sdk/                    ub.js + demo.html + serve.py（建议独立成仓）
 │
 └─ 设计资料（存档，不参与构建、不参与拆仓）
    ├─ 用户行为分析平台建设方案.docx   一期建设方案

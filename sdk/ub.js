@@ -310,6 +310,9 @@
       replay.on = false;
     },
     sessionId: function () { return sessionId; },
+    userId: function () { return userId; },
+    anonId: function () { return anonId; },
+    pending: function () { return queue.length; },
     _debug: function (on) { cfg.debug = !!on; return this; }
   };
 })(window);
