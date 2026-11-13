@@ -131,6 +131,46 @@ def run_scan(days: int = Query(7)):
     return scan(_days(days))
 
 
+@router.get("/v1/struggle/tags")
+def tags(days: int = Query(7), tag_type: str | None = Query(None), limit: int = Query(30), offset: int = Query(0)):
+    """卡点明细清单：逐条 session×规则×目标，供「查看全部」翻页。"""
+    d = _days(days)
+    limit = max(1, min(limit, 200))
+    offset = max(0, offset)
+    cur = store.cursor()
+    cond = ""
+    params: list = []
+    if tag_type:
+        cond = " AND tag_type = ?"
+        params.append(tag_type)
+    total = cur.execute(
+        f"SELECT count(*) FROM struggle_tag WHERE dt >= current_date - INTERVAL {d} DAY{cond}",
+        params,
+    ).fetchone()[0] or 0
+    rows = cur.execute(
+        f"""SELECT dt, session_id, tag_type, target, hit_count
+            FROM struggle_tag WHERE dt >= current_date - INTERVAL {d} DAY{cond}
+            ORDER BY hit_count DESC, dt DESC LIMIT {limit} OFFSET {offset}""",
+        params,
+    ).fetchall()
+    return {
+        "window_days": d,
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+        "items": [
+            {
+                "dt": str(r[0]),
+                "session_id": r[1],
+                "tag_type": r[2],
+                "target": r[3],
+                "hits": r[4],
+            }
+            for r in rows
+        ],
+    }
+
+
 @router.get("/v1/struggle/summary")
 def summary(days: int = Query(7), limit: int = Query(12)):
     d = _days(days)

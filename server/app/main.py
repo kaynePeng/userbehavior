@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import accounts, config, jobs, store
 from .auth import require_ingest_key
-from .routers import auth, collect, dev, insight, query, replay, struggle
+from .routers import auth, collect, dev, insight, query, replay, segments, struggle, users
 from .token_auth import Identity, has_issuers, optional_identity, require_viewer
 
 
@@ -45,7 +45,9 @@ app.include_router(collect.router)
 app.include_router(query.router, dependencies=[Depends(require_viewer)])
 app.include_router(insight.router, dependencies=[Depends(require_viewer)])
 app.include_router(struggle.router, dependencies=[Depends(require_viewer)])
+app.include_router(segments.router, dependencies=[Depends(require_viewer)])
 app.include_router(replay.router)
+app.include_router(users.router)
 app.include_router(dev.router)
 
 

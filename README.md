@@ -11,9 +11,9 @@ git clone https://gitee.com/pengkang_workspace/user-behavior-platform.git
 cd user-behavior-platform
 ```
 
-仓库是单仓结构，`server/`、`web/`、`sdk/` 都在根下；`data`、`.venv`、`node_modules`、`dist`、本地账号文件 `server/config/users.yml` 已经在 `.gitignore` 里，clone 下来是干净的源码。接着按下面的「快速开始」装环境、起服务。
+仓库是单仓结构，`server/`、`web/`、`sdk/` 都在根下；`data`（含本地库与 `ub_user` 账号表）、`.venv`、`node_modules`、`dist` 已经在 `.gitignore` 里，clone 下来是干净的源码。接着按下面的「快速开始」装环境、起服务。
 
-> 如果按 `docs/目录规划.md` 拆成三个仓，把三个仓 clone 到同一父目录并分别命名为 `server` / `web` / `sdk` 即可，下文路径不用改；两个 `run-*.ps1` 属于工作区脚本，拆仓后要么手动执行第 2 段的 python 命令，要么从工作区 `scripts/` 拷过来。
+> 如果要拆成三个仓，把三个仓 clone 到同一父目录并分别命名为 `server` / `web` / `sdk` 即可，下文路径不用改；两个 `run-*.ps1` 属于工作区脚本，拆仓后要么手动执行第 2 段的 python 命令，要么自己复一份脚本。
 
 ## 快速开始
 
@@ -105,7 +105,7 @@ cd sdk; python -m http.server 8080
 |---|---|---|
 | 上报事件、上传回放分片 | `X-API-Key`（可选 `X-App-Id`） | `server/data/api_keys.json` 或 `UB_API_KEYS` |
 | 程序调用读接口 | `Authorization: Bearer <token>` | `server/config/trusted_tokens.yml` |
-| 人打开看板 | `ub_session` cookie | 平台账号，`server/config/users.yml` |
+| 人打开看板 | `ub_session` cookie | 平台账号，DuckDB `ub_user` 表（看板「用户管理」页维护） |
 | 总开关 | — | `server/config/auth.yml` |
 
 ### 三个开关
@@ -170,14 +170,18 @@ curl "http://127.0.0.1:8100/v1/auth/whoami" -H "Authorization: Bearer <token>"
 
 看板自带登录页，用平台账号，不依赖第三方 token：
 
-- 账号存 `server/config/users.yml`（只存 `pbkdf2_sha256` 哈希，该文件已 gitignore）。首次启动没有该文件时自动生成 `admin`，随机密码打印在启动日志。
+- 账号存 DuckDB 的 `ub_user` 表（只存 `pbkdf2_sha256` 哈希，明文不落库）。首次启动表里没有可用账号时自动生成 `admin`，随机密码打印在启动日志；重复启动是幂等的（`INSERT ... ON CONFLICT DO NOTHING`），不会重复插入、也不会覆盖已有口令。老的 `config/users.yml` 会在首次启动时一次性导入并改名为 `users.yml.migrated`。
+- 看板顶栏多一个「用户管理」页（仅 `role=admin` 可见）：列表、新增、改姓名/角色、重设口令、启停、删除；后端禁止停用/降级/删除最后一个可用管理员。
 - 登录成功种 `ub_session` cookie：`HttpOnly; SameSite=Lax; Path=/; Max-Age=604800`，剩余不足 3 天自动续期。前端不存 token，`api.js` 统一 `credentials:'include'`，进门先打 `/v1/auth/me`：200 进看板、401 显示登录页、`{"auth":"disabled"}` 直接放行。顶栏显示用户名与「退出」。
 
 ```bash
 cd server
-.venv/Scripts/python.exe -m app.accounts add --username admin --password "新口令" --name 管理员   # 改密码
+.venv/Scripts/python.exe -m app.accounts add --username admin --password "新口令" --name 管理员   # 改密码 / 补管理员（需先停服务）
 .venv/Scripts/python.exe -m app.accounts list
+.venv/Scripts/python.exe -m app.accounts remove --username zhangsan
 ```
+
+> 命令行写的是同一个 DuckDB，而 DuckDB 只允许一个写入者：**服务在跑时 CLI 连不上库**，增改账号请用看板的「用户管理」页，或先停服务再跑命令。
 
 - 登录失败同账号 10 分钟 5 次 → 429（带 `Retry-After`）。
 - 跨源带 cookie 需要显式来源白名单（`UB_CORS_ORIGINS`，默认 `127.0.0.1/localhost` 的 5173、5174、8080）。页面与 API 要用同一个主机名，`localhost` 与 `127.0.0.1` 在浏览器眼里是两个站，混用会一直停在登录页。
@@ -189,7 +193,7 @@ cd server
 |---|---|---|
 | 换写接口密钥 | `data/api_keys.json`（删掉重启即轮换）或 `UB_API_KEYS` | 重启 |
 | 加/改读接口签发方 | `server/config/trusted_tokens.yml` | 保存即生效 |
-| 加/改账号、改密码 | `python -m app.accounts add --username x --password y` | 保存即生效 |
+| 加/改账号、改密码 | 看板「用户管理」页（admin），或 `python -m app.accounts add`（先停服务） | 立即生效 |
 | 踢掉所有登录会话 | 删 `data/session_secret` 或换 `UB_SESSION_SECRET` | 下一次请求即失效 |
 | 前端来源不在白名单 | `UB_CORS_ORIGINS` | 重启 |
 | 临时关掉鉴权 | `server/config/auth.yml` 的 `enabled: false` | 保存即生效，启动日志告警 |
@@ -203,20 +207,35 @@ cd server
 | POST | `/v1/auth/login` `/logout` | 平台账号登录 / 退出（下发、清除 cookie） |
 | GET | `/v1/auth/me` | 当前登录态；`auth: disabled` 表示读接口开放 |
 | GET | `/v1/auth/whoami` | 开关状态 + 解析出的身份（token 或登录态） |
+| GET | `/v1/accounts` | 平台账号列表（仅 admin；不含口令哈希） |
+| POST | `/v1/accounts` | 新增账号（仅 admin） |
+| PATCH | `/v1/accounts/{username}` | 改姓名/角色/启停/口令（仅 admin，最后一个管理员受保护） |
+| DELETE | `/v1/accounts/{username}` | 删除账号（仅 admin，同上保护） |
 | POST | `/v1/collect` | 批量上报，单批上限 5000，`event_id` 幂等（需 key） |
 | GET | `/v1/events/overview?days=7` | 总量、用户、会话、Top 事件 |
-| GET | `/v1/events/trend?days=7&event_name=item.view` | 按天趋势 |
-| GET | `/v1/funnel?steps=a,b,c&days=7` | 按用户首次触达时间严格递增的漏斗 |
+| GET | `/v1/events/trend?days=7&event_name=item.view` | 按天趋势，单事件过滤 |
+| GET | `/v1/events/query?days=7&event_name=&group_by=channel&granularity=day&limit=12` | 事件分析：趋势 + 分组明细；`group_by` 限 channel / platform / page_id / app_version / event_name / session_id，`granularity` 为 day 或 hour（小时粒度最多 14 天） |
+| GET | `/v1/events/recent?limit=10` | 实时事件流，按落库时间倒序，供看板轮询 |
+| GET | `/v1/funnel?steps=a,b,c&days=7&group_by=channel` | 按用户首次触达时间严格递增的漏斗；带 `group_by` 时额外返回各渠道（channel / platform / app_version）的同口径结果 |
 | GET | `/v1/retention?days=14` | 同期群 D1/D3/D7/D14 |
 | GET | `/v1/sessions/recent?days=7&limit=20` | 最近会话，供回放列表 |
 | GET | `/v1/sessions/{id}/timeline` | 会话内事件时间轴 |
-| GET | `/v1/paths?days=7` | 相邻事件流转、前 3 步路径、入口分布 |
-| GET | `/v1/segments?days=7` | 高/中/低频分层、端与渠道分布 |
-| GET | `/v1/users/{uid}?days=30` | 用户细查：画像、偏好、最近事件与会话 |
-| GET | `/v1/perf/summary?days=7` | `perf.*` 的 P50/P75/P95 与每日 P95 |
-| GET | `/v1/errors?days=7` | 报错分布与错误率 |
+| GET | `/v1/paths?days=7` | 相邻事件流转、前 3 步路径、入口分布（前端据此画桑基图，成环边在前端剔除） |
+| GET | `/v1/segments?days=7` | 高/中/低频实时分档、端与渠道分布（不是可复用分群） |
+| GET | `/v1/segments/list?days=7` | 可复用分群列表 + 当前规模；顺手补今天的规模快照 |
+| POST | `/v1/segments` | 新建分群（body：`{name, rule}`，规则模板见下） |
+| DELETE | `/v1/segments/{sid}` | 删除分群定义（不动原始事件） |
+| GET | `/v1/segments/{sid}/members?limit=20` | 分群成员明细（事件量降序） |
+| GET | `/v1/segments/{sid}/trend?days=7` | 分群规模趋势，优先读快照、缺的日期现算并补写 |
+| GET | `/v1/users/{uid}?days=30` | 用户细查：属性、所属分群、最近一次会话时间线（含卡点标记）、会话记录、最近事件 |
+| GET | `/v1/perf/summary?days=7&threshold=2500` | `perf.*` 的 P50/P75/P95 与每日 P95 |
+| GET | `/v1/perf/slow-vs-conversion?days=7&fast_ms=1000&slow_ms=2500` | 按会话首屏耗时分快/中/慢三组，各组会话数、成交会话数、转化率 |
+| GET | `/v1/perf/pages?days=7&threshold=2500` | 问题页面排行：超阈值会话占比、均值、P95 |
+| GET | `/v1/errors?days=7` | 报错分布与错误率（按事件 × 页面） |
+| GET | `/v1/errors/groups?days=7&limit=12` | 报错聚合：按错误信息去重，返回次数、会话占比、命中页面数 |
 | POST | `/v1/struggle/scan?days=7` | 卡点规则扫描（5 类规则） |
 | GET | `/v1/struggle/summary?days=7` | 卡点汇总：命中率与 Top 目标 |
+| GET | `/v1/struggle/tags?days=7&tag_type=&limit=30&offset=0` | 卡点明细清单（session×规则×目标），支持分页 |
 | POST | `/v1/replay/{sid}/chunk` | 回放分片上传（落盘 gz，库只记索引；需 key） |
 | GET | `/v1/replay/list?days=30` | 有回放的会话列表 |
 | GET | `/v1/replay/{sid}/events` | 取全部分片拼成 rrweb 事件流 |
@@ -233,6 +252,14 @@ cd server
 - **活跃**：按 `user_id` 去重，缺省取匿名设备号（`device_id`）。
 - **会话**：`session_id` 去重，30 分钟静默切分。
 - **漏斗**：按用户首次触达严格递增顺序判定，不看中间穿插。
+- **分渠道漏斗**：每个渠道各自跑一遍同一口径；同一用户跨渠道时会在多个组里各算一次，所以各组入口之和可能大于整体入口。
+- **事件分组**：`group_by` 只接受白名单列（channel / platform / page_id / app_version / event_name / session_id），空值统一归为「未标注」。
+- **可复用分群**：定义存 `uv_segment.rule_json`，只允许四种模板 —— `cart_no_pay`（近 N 天做过 A 且没做 B）、`high_freq`（事件数 ≥ N）、`repeat_visit`（会话数 ≥ N）、`event_only`（某事件 ≥ N 次）。成员不物化，每次查询现算；规模按天写 `uv_segment_snapshot`，趋势图优先用快照。
+- **慢会话与转化**：先按会话取 `perf.page.load` 的最大值为首屏耗时，再分快（<`fast_ms`）/ 中 / 慢（≥`slow_ms`）三组，转化 = 该组会话里出现过 `order.submit` 或 `pay.success`；分母是各组自己的会话数，所以三组可比。
+- **问题页面**：同一套首屏耗时按 `page_id` 聚合，`over_rate` = 超阈值会话 / 该页会话，排序按 `over_rate` 降序。
+- **桑基图**：数据源是 `/v1/paths` 的相邻事件对；行为流里 A→B 与 B→A 常同时存在，前端按次数从高到低贪心保留边、丢掉会让图成环的边，否则 ECharts 的 sankey 直接报 `cycle`。
+- **卡点明细**：`struggle_tag` 一条记录 = 一天 × 一个会话 × 一条规则 × 一个目标，`hits` 是该规则在这个会话里的命中次数；清单按命中次数倒序，可按 `tag_type` 过滤。
+- **报错聚合**：错误信息取 `props.message`（兼容 `msg` / `reason`）；SDK 没带文案时退化成「事件名 · code xxx」，所以只会显示成 `error.http500 · code 500` 这一类。占比分母是窗口内全部会话，不是错误总数。
 - **留存**：按首次活跃日分群，出 D1/D3/D7/D14。
 - **口径唯一**：以上只在 `routers/query.py` 算，前端不重算。
 
@@ -251,6 +278,9 @@ cd server
 ## 会话回放
 
 分片是 rrweb 事件 JSON，gzip 后落 `REPLAY_DIR/<session>/<chunk>.json.gz`，库里 `replay_index` 只记位置与大小。播放器用 rrweb `2.0.0-alpha.13`（2.x 走 iframe 渲染，1.1.3 在新版浏览器铺不开 DOM），按录制窗口尺寸等比缩放，支持播放/暂停/1×2×4×。录制端 SDK 仍用 1.1.3，两边事件格式兼容。
+
+- 「导出」把当前这段录制拼成 `{session_id, exported_at, started_at, frame_count, events}` 的 JSON 直接下到本地，离线可用 rrweb-player 或编辑器回放，不经过服务端。
+- 支持 `?session=<sid>` 直接定位：用户细查的「打开回放」、卡点明细里点会话、分群成员跳转都用这个入口。
 
 ## Web SDK
 
@@ -303,7 +333,7 @@ userbehavior/
 │  │  ├─ schema.sql        表结构
 │  │  ├─ seed.py / query_cli.py
 │  │  └─ routers/          auth / collect / query / insight / struggle / replay / dev
-│  ├─ config/              auth.yml、trusted_tokens.yml(+example)、users.example.yml
+│  ├─ config/              auth.yml、trusted_tokens.yml(+example)（账号不在这里，在库里的 ub_user 表）
 │  ├─ data/                本地库、回放分片、密钥与会话签名（忽略）
 │  ├─ Dockerfile、requirements.txt、run.py、.gitignore
 │
@@ -328,7 +358,7 @@ userbehavior/
 必须忽略的：
 
 ```
-server/.gitignore   data/  .venv/  __pycache__/  *.pyc  logs/  config/users.yml
+server/.gitignore   data/  .venv/  __pycache__/  *.pyc  logs/  config/users.yml*
 web/.gitignore      node_modules/  dist/  .env.local  *.local
 ```
 
@@ -354,7 +384,7 @@ web/.gitignore      node_modules/  dist/  .env.local  *.local
 4. **口径只在一处**：漏斗、留存、活跃的判定只改 `routers/query.py`。
 5. **时间基准统一用本地无时区时间**：SDK 发 UTC（带 `Z`），服务端换算成本地再落库；混用会静默丢批（本地时间被判超前 8 小时）。
 6. **系统事件不进行为分析**：`perf.*` 每个会话都有，混进路径/漏斗会让第二步永远是 `perf.page.load`，路径与卡点规则里按 `event_name NOT LIKE 'perf.%'` 过滤；`error.*` 保留。
-7. **凭证与账号不进仓库**：`config/` 只放引用（`secret_env`、`jwks_url`）与示例；`config/users.yml`、`data/api_keys.json`、`data/session_secret` 都在 `.gitignore` 里。删 `session_secret` 等于全员下线。
+7. **凭证与账号不进仓库**：`config/` 只放引用（`secret_env`、`jwks_url`）与示例；`data/`（含 `ub_user` 账号表、`api_keys.json`、`session_secret`）整个目录都在 `.gitignore` 里。代价是**账号随库走**：备份/拷贝 `dev.duckdb` 会把口令哈希一起带走，库副本要按敏感数据处理；删 `session_secret` 等于全员下线。
 
 ## 已知限制
 

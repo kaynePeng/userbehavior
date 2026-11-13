@@ -9,7 +9,8 @@ const mmss = (ms) => {
 
 export default function Replay({ days, tick }) {
   const list = useApi(`/v1/replay/list?days=30`, [tick]);
-  const [sid, setSid] = useState('');
+  // 从用户细查 / 卡点清单跳过来时带 ?session=xxx，直接定位到那一条
+  const [sid, setSid] = useState(() => new URLSearchParams(window.location.search).get('session') || '');
   const [speed, setSpeed] = useState(1);
   const [playing, setPlaying] = useState(false);
   const [err, setErr] = useState(null);
@@ -23,9 +24,10 @@ export default function Replay({ days, tick }) {
   const holder = useRef(null);
   const player = useRef(null);
 
-  // 默认选第一条
+  // 默认选最新的一条（列表本身按时间倒序，recorder 也是最近这条录得最完整）
   useEffect(() => {
-    if (!sid && list.data?.items?.length) setSid(list.data.items[0].session_id);
+    if (sid || !list.data?.items?.length) return;
+    setSid(list.data.items[0].session_id);
   }, [list.data, sid]);
 
   const detail = useApi(sid ? `/v1/replay/${sid}/events` : `/v1/replay/_none/events`, [sid, tick]);
@@ -59,10 +61,11 @@ export default function Replay({ days, tick }) {
       const meta = events.find((e) => e.type === 4);
       const rw = Math.round(meta?.data?.width || 1200);
       const rh = Math.round(meta?.data?.height || 720);
-      // 量的是放置画面那一段的容器宽高，不是画面自己（自己还没定宽，量出来会偏小）
+      // 宽度优先铺满，高度不够才收；舞台高度随后跟着画面走，所以不能用舞台自身高度当上限
       const cw = (stage.current?.clientWidth || 900) - 24;
-      const ch = (stage.current?.clientHeight || 420) - 24;
-      const k = Math.min(1, cw / rw, ch / rh);
+      const top = stage.current?.getBoundingClientRect().top || 180;
+      const ch = Math.max(180, window.innerHeight - top - 96);
+      const k = Math.min(1.35, cw / rw, ch / rh);
       setBox({ w: rw, h: rh, k });
       rp.on('finish', () => setPlaying(false));
       // 2.x 的 current-time 事件不一定每次触发，直接轮询更稳
@@ -85,15 +88,9 @@ export default function Replay({ days, tick }) {
         if (canvas) canvas.style.display = 'none';
         const ifr = h.querySelector('iframe');
         if (ifr) {
+          // 按录制窗口等比铺满舞台，不按内容高度裁——否则页面越长画面缩得越小
           ifr.style.top = '0px';
           ifr.style.left = '0px';
-          // 录制窗口比页面内容高，底下会留一大块空；能读到内容高度就裁到内容（同源才读得到，读不到就保持原尺寸）
-          try {
-            const bodyH = ifr.contentDocument?.body?.scrollHeight || 0;
-            if (bodyH > 240 && bodyH < rh) setBox((b) => (b ? { ...b, h: bodyH } : b));
-          } catch {
-            /* cross-origin：忽略 */
-          }
         }
       }, 150);
     } catch (e) {
@@ -121,8 +118,9 @@ export default function Replay({ days, tick }) {
     if (!box) return undefined;
     const onResize = () => {
       const cw = (stage.current?.clientWidth || 0) - 24;
-      const ch = (stage.current?.clientHeight || 0) - 24;
-      if (cw > 0 && ch > 0) setBox((b) => (b ? { ...b, k: Math.min(1, cw / b.w, ch / b.h) } : b));
+      const top = stage.current?.getBoundingClientRect().top || 180;
+      const ch = Math.max(180, window.innerHeight - top - 96);
+      if (cw > 0) setBox((b) => (b ? { ...b, k: Math.min(1.35, cw / b.w, ch / b.h) } : b));
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
@@ -145,19 +143,40 @@ export default function Replay({ days, tick }) {
     setPlaying(true);
   };
 
+  // 导出这段录制：原始 rrweb 事件流存成 JSON，可离线用 rrweb-player 或编辑器回放
+  const exportEvents = () => {
+    const events = detail.data?.events || [];
+    if (!events.length || !sid) return;
+    const payload = {
+      session_id: sid,
+      exported_at: new Date().toISOString(),
+      started_at: current?.started_at || null,
+      frame_count: events.length,
+      events,
+    };
+    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `replay-${sid}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+
   const current = (list.data?.items || []).find((i) => i.session_id === sid);
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[270px_1fr] gap-[14px] items-start">
       <aside className="xl:sticky xl:top-[52px] min-w-0">
         <div className="px-1 pb-2.5">
-          <div className="text-[11px] font-semibold text-ink">有回放的会话</div>
-          <div className="thin text-[9.5px]">近期录制</div>
+          <div className="text-[12px] font-semibold text-ink">有回放的会话</div>
+          <div className="thin text-[10.5px]">近期录制</div>
         </div>
         {list.loading ? (
           <Loading />
         ) : (list.data?.items?.length || 0) === 0 ? (
-          <div className="panel px-3 py-6 text-center text-faint text-[10px] leading-relaxed">
+          <div className="panel px-3 py-6 text-center text-faint text-[11px] leading-relaxed">
             还没有录制。用 <span className="font-mono">sdk/demo.html</span> 打开 <span className="font-mono">replay:true</span> 走一遍页面就会出现在这里。
           </div>
         ) : (
@@ -172,10 +191,10 @@ export default function Replay({ days, tick }) {
                     on ? 'bg-accentSoft/12 border-accent/40' : 'bg-white border-line hover:border-ink/20'
                   }`}
                 >
-                  <div className={`font-mono text-[10px] truncate ${on ? 'text-ink font-medium' : 'text-mid'}`}>
+                  <div className={`font-mono text-[11px] truncate ${on ? 'text-ink font-medium' : 'text-mid'}`}>
                     {it.session_id}
                   </div>
-                  <div className="mt-[5px] flex items-center justify-between text-[9.5px] text-faint">
+                  <div className="mt-[5px] flex items-center justify-between text-[10.5px] text-faint">
                     <span className="num">{shortTime(it.started_at)}</span>
                     <span className="num">{fmt(it.events)} 帧</span>
                   </div>
@@ -189,9 +208,9 @@ export default function Replay({ days, tick }) {
       <div className="flex flex-col gap-[11px] min-w-0">
         <section className="panel px-4 py-2.5 flex items-center gap-3">
           <span className="w-[6px] h-[6px] rounded-full bg-accent shrink-0" />
-          <span className="text-[11px] font-semibold shrink-0">屏幕回放</span>
-          <span className="font-mono text-[9.5px] text-faint truncate max-w-[180px]">{sid || '未选择'}</span>
-          <span className="font-mono text-[9.5px] text-faint num tabular-nums shrink-0">
+          <span className="text-[12px] font-semibold shrink-0">屏幕回放</span>
+          <span className="font-mono text-[10.5px] text-faint truncate max-w-[180px]">{sid || '未选择'}</span>
+          <span className="font-mono text-[10.5px] text-faint num tabular-nums shrink-0">
             {mmss(clock.cur)} / {mmss(clock.total || 0)}
           </span>
 
@@ -206,14 +225,14 @@ export default function Replay({ days, tick }) {
             <button
               onClick={playing ? pause : play}
               disabled={!ready}
-              className="h-[27px] px-2.5 text-[10px] font-semibold rounded-md bg-accent text-white transition-colors hover:bg-accentDeep disabled:opacity-40"
+              className="h-[27px] px-2.5 text-[11px] font-semibold rounded-md bg-accent text-white transition-colors hover:bg-accentDeep disabled:opacity-40"
             >
               {playing ? '暂停' : '播放'}
             </button>
             <button
               onClick={restart}
               disabled={!ready}
-              className="h-[27px] px-2 text-[10px] rounded-md border border-line bg-white text-ink transition-colors hover:border-ink/25 disabled:opacity-40"
+              className="h-[27px] px-2 text-[11px] rounded-md border border-line bg-white text-ink transition-colors hover:border-ink/25 disabled:opacity-40"
             >
               从头
             </button>
@@ -221,7 +240,7 @@ export default function Replay({ days, tick }) {
               <button
                 key={s}
                 onClick={() => setSpeed(s)}
-                className={`h-[27px] w-[27px] rounded-md border text-[10px] transition-colors ${
+                className={`h-[27px] w-[27px] rounded-md border text-[11px] transition-colors ${
                   speed === s
                     ? 'bg-accent text-white border-transparent font-semibold'
                     : 'bg-white border-line text-mid hover:border-ink/25'
@@ -230,18 +249,33 @@ export default function Replay({ days, tick }) {
                 {s}×
               </button>
             ))}
+            <button
+              onClick={exportEvents}
+              disabled={!ready || !(detail.data?.events || []).length}
+              title="导出这段录制的 rrweb 事件流（JSON）"
+              className="h-[27px] px-2.5 text-[11px] rounded-md border border-line bg-white text-ink transition-colors hover:border-ink/25 disabled:opacity-40"
+            >
+              导出
+            </button>
           </div>
         </section>
 
-        {err && <div className="panel py-16 text-center text-[10.5px] text-risk">{err}</div>}
-        {!err && !sid && <div className="panel py-20 text-center text-[10.5px] text-faint">左侧选一条录制</div>}
-        {!err && sid && detail.loading && <div className="panel py-16 text-center text-[10px] text-faint">拉事件流…</div>}
-        {!err && sid && detail.error && <div className="panel p-5 text-[10px] text-risk">{detail.error}</div>}
+        {err && <div className="panel py-16 text-center text-[11.5px] text-risk">{err}</div>}
+        {!err && !sid && <div className="panel py-20 text-center text-[11.5px] text-faint">左侧选一条录制</div>}
+        {!err && sid && detail.loading && <div className="panel py-16 text-center text-[11px] text-faint">拉事件流…</div>}
+        {!err && sid && detail.error && (
+          <div className="panel p-5 text-[11px] text-risk">
+            {String(detail.error).startsWith('404')
+              ? '这段会话没有录制（没开 replay，或录制文件已清理）。左侧列表里的会话才有画面。'
+              : detail.error}
+          </div>
+        )}
 
         {!err && (
           <section
             ref={stage}
-            className="flex items-center justify-center bg-[#F4F8F5] border border-line rounded-panel p-3 overflow-hidden h-[calc(100vh-232px)] min-h-[300px]"
+            className="flex items-center justify-center bg-[#F4F8F5] border border-line rounded-panel p-3 overflow-hidden min-h-[240px]"
+            style={{ height: box ? Math.round(box.h * box.k) + 24 : undefined }}
           >
             <div
               ref={frame}
@@ -275,8 +309,8 @@ export default function Replay({ days, tick }) {
               ['脱敏', <span className="text-ink">输入框已掩码（maskAllInputs）</span>],
             ].map(([k, v]) => (
               <div key={k} className="min-w-0">
-                <div className="text-faint text-[9px]">{k}</div>
-                <div className="truncate mt-[3px] text-[11px]">{v}</div>
+                <div className="text-faint text-[10px]">{k}</div>
+                <div className="truncate mt-[3px] text-[12px]">{v}</div>
               </div>
             ))}
           </section>

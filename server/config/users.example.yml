@@ -1,16 +1,15 @@
-# 平台账号示例。复制为 users.yml 后生效（users.yml 已被 .gitignore 忽略）。
-# 更推荐用命令行增改，省得自己算哈希：
-#   python -m app.accounts add --username zhangsan --password 'xxx' --name 张三
-users:
-  - username: admin
-    name: 管理员
-    role: admin
-    enabled: true
-    # 口令为 pbkdf2-sha256$迭代次数$盐$哈希（base64），不要手写明文
-    password_hash: pbkdf2_sha256$200000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-
-  - username: viewer
-    name: 只读账号
-    role: viewer
-    enabled: true
-    password_hash: pbkdf2_sha256$200000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+# 【已废弃】账号不再从这个文件读，改存在 DuckDB 的 ub_user 表。
+#
+# 保留本文件只作历史参考：老版本把账号写在 config/users.yml，服务启动时会一次性
+# 导入 ub_user 表，然后把 users.yml 改名为 users.yml.migrated，之后不再读它。
+#
+# 现在增改账号的两个入口：
+#   1. 看板「用户管理」页（role=admin 可见）：新增、改角色、重设口令、启停、删除
+#   2. 命令行（需先停服务，DuckDB 只允许一个写入者）：
+#        cd server
+#        python -m app.accounts add --username zhangsan --password 'xxx' --name 张三 --role viewer
+#        python -m app.accounts list
+#        python -m app.accounts remove --username zhangsan
+#
+# 口令只存 pbkdf2-sha256 哈希，格式 pbkdf2_sha256$迭代次数$盐$哈希（base64），
+# 一律由程序生成，不要手写；哈希写错会导致账号永远登录不进。

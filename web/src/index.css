@@ -44,7 +44,7 @@
 
   body {
     @apply bg-canvas text-ink antialiased;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     font-feature-settings: 'ss01', 'cv05';
@@ -108,11 +108,11 @@
   }
 
   .label {
-    @apply text-faint text-[11.5px] leading-none tracking-[0.01em];
+    @apply text-faint text-[12.5px] leading-none tracking-[0.01em];
   }
 
   .thin {
-    @apply text-[11.5px] text-faint;
+    @apply text-[12.5px] text-faint;
   }
 
   /* 骨架屏：比"取数中…"更像成品 */
@@ -130,6 +130,49 @@
     100% {
       background-position: 0 50%;
     }
+  }
+}
+
+/* ────────────────────────────────────────────────────────────────
+   页面入场动画（对齐设计稿 screen/index.html 的 .rv 揭示）
+   设计稿口径：`.rv{opacity:0;transform:translateY(14px);animation:push .5s
+   ease forwards}`，配合 d1/d2/d3 三档延迟 0.06s / 0.12s / 0.18s，
+   挂在 KPI 卡片和各 card 上，页头与标签栏不动。
+   这里落成同样的规格，但作用对象换成卡片本身（本项目里所有卡片都是
+   `.panel`：KPI、图表、列表都在其中），按同级次序 3 档循环错开。
+   不按页面结构选块：各页嵌套层级不一致（Insight 的内容整包在一个
+   wrapper 里），按结构选块会退化成"整页一次淡入"。
+   backwards 填充：延迟期间保持起始态（透明 + 下移 14px），动画结束后
+   回到元素常态（opacity:1 / transform:none），不留残留态。
+   只由 App 里 key={shownPage} 重挂载触发：切页重放，数据刷新不重放。
+   ──────────────────────────────────────────────────────────────── */
+@keyframes page-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page-in .panel {
+  animation: page-rise 0.45s cubic-bezier(0.25, 0.6, 0.25, 1) backwards;
+  animation-delay: 0.18s;
+}
+
+.page-in .panel:nth-child(3n + 1) {
+  animation-delay: 0.06s;
+}
+
+.page-in .panel:nth-child(3n + 2) {
+  animation-delay: 0.12s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-in .panel {
+    animation: none !important;
   }
 }
 

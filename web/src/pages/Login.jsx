@@ -42,7 +42,9 @@ export default function Login({ onSuccess }) {
       else if (err.status === 429) setError(err.detail || '尝试过于频繁，请稍后再试');
       else if (err.status === 422) setError(err.detail || '账号和密码都要填');
       else setError(`连不上 API（${err.status || 'network'}）`);
-      setPassword('');
+      // 失败不清空已填内容：改一个字回车重试即可，不用再敲一遍
+      passRef.current?.focus();
+      passRef.current?.select();
       setBusy(false);
     }
     // 成功时不再 setBusy(false)：App 会切到看板，这里随组件卸载
@@ -58,14 +60,14 @@ export default function Login({ onSuccess }) {
             </svg>
           </span>
           <span className="flex items-baseline gap-2">
-            <span className="text-[16px] font-bold tracking-[0.01em]">轨迹</span>
-            <span className="font-mono text-[9.5px] text-faint tracking-[0.18em]">TRACE</span>
+            <span className="text-[17px] font-bold tracking-[0.01em]">轨迹</span>
+            <span className="font-mono text-[10.5px] text-faint tracking-[0.18em]">TRACE</span>
           </span>
-          <span className="ml-auto text-[10px] text-faint">用户行为分析</span>
+          <span className="ml-auto text-[11px] text-faint">用户行为分析</span>
         </div>
 
         <div className="panel px-5 py-5">
-          <div className="text-[15px] font-semibold">登录</div>
+          <div className="text-[16px] font-semibold">登录</div>
           <div className="thin mt-1 mb-4">用平台账号进入看板，登录一次保持 7 天</div>
 
           <form onSubmit={submit} className="space-y-2.5">
@@ -78,7 +80,7 @@ export default function Login({ onSuccess }) {
                 autoComplete="username"
                 spellCheck={false}
                 placeholder="admin"
-                className="w-full h-[34px] px-3 rounded-md bg-panel2/70 border border-line text-[12.5px] text-ink placeholder:text-faint/70 focus:bg-panel focus:border-accent/45 focus:outline-none transition-colors"
+                className="w-full h-[34px] px-3 rounded-md bg-panel2/70 border border-line text-[13.5px] text-ink placeholder:text-faint/70 focus:bg-panel focus:border-accent/45 focus:outline-none transition-colors"
               />
             </div>
             <div>
@@ -90,12 +92,12 @@ export default function Login({ onSuccess }) {
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="current-password"
                 placeholder="输入密码"
-                className="w-full h-[34px] px-3 rounded-md bg-panel2/70 border border-line text-[12.5px] text-ink placeholder:text-faint/70 focus:bg-panel focus:border-accent/45 focus:outline-none transition-colors"
+                className="w-full h-[34px] px-3 rounded-md bg-panel2/70 border border-line text-[13.5px] text-ink placeholder:text-faint/70 focus:bg-panel focus:border-accent/45 focus:outline-none transition-colors"
               />
             </div>
 
             {error && (
-              <div className="flex items-start gap-1.5 text-[11px] text-risk leading-[1.5] pt-0.5">
+              <div className="flex items-start gap-1.5 text-[12px] text-risk leading-[1.5] pt-0.5">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="mt-[2px] shrink-0">
                   <circle cx="12" cy="12" r="9" />
                   <path d="M12 7.5v5.5M12 16.4v.2" />
@@ -107,7 +109,7 @@ export default function Login({ onSuccess }) {
             <button
               type="submit"
               disabled={busy}
-              className={`w-full h-[34px] rounded-md text-[12.5px] font-semibold transition-all duration-150 ${
+              className={`w-full h-[34px] rounded-md text-[13.5px] font-semibold transition-all duration-150 ${
                 busy
                   ? 'bg-accent/45 text-white/85 cursor-default'
                   : 'bg-accent text-white hover:bg-accentDeep active:translate-y-px shadow-card'
@@ -118,8 +120,8 @@ export default function Login({ onSuccess }) {
           </form>
         </div>
 
-        <div className="mt-3 flex items-center justify-between text-[9.5px] text-faint">
-          <span>账号由管理员在 server/config/users.yml 维护</span>
+        <div className="mt-3 flex items-center justify-between text-[10.5px] text-faint">
+          <span>账号存于 DuckDB 的 ub_user 表</span>
           <span className="font-mono">SESSION 7d</span>
         </div>
       </div>

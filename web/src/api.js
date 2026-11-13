@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
-const CANDIDATES = ['http://127.0.0.1:8100', 'http://127.0.0.1:8000', ''];
+// 同源优先：dev 有 Vite 代理、生产同域部署也走同一套；直连 8100 只作兜底
+const CANDIDATES = ['', 'http://127.0.0.1:8100', 'http://127.0.0.1:8000'];
 let base = null;
 
 export async function resolveBase() {
@@ -52,6 +53,26 @@ export const authLogin = (username, password) =>
   });
 
 export const authLogout = () => api('/v1/auth/logout', { method: 'POST' });
+
+/* 账号维护（仅 admin）：口令只进请求体，响应里没有 hash */
+const jsonBody = (payload) => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(payload),
+});
+
+export const listUsers = () => api('/v1/accounts');
+
+export const createUser = (payload) => api('/v1/accounts', jsonBody(payload));
+
+export const patchUser = (username, payload) =>
+  api(`/v1/accounts/${encodeURIComponent(username)}`, {
+    ...jsonBody(payload),
+    method: 'PATCH',
+  });
+
+export const deleteUser = (username) =>
+  api(`/v1/accounts/${encodeURIComponent(username)}`, { method: 'DELETE' });
 
 /** 极简取数 hook：给 path + 变化就重取 */
 export function useApi(path, deps = []) {

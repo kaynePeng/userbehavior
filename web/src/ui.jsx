@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
 import * as echarts from 'echarts/core';
-import { LineChart } from 'echarts/charts';
+import { LineChart, SankeyChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent, LegendComponent, AxisPointerComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 import { fmt } from './api';
 
 // 只装用得到的模块：全量 echarts 会多带地图/3D/关系图等，产物从 ~1.2MB 掉到 ~0.66MB
-echarts.use([LineChart, GridComponent, TooltipComponent, LegendComponent, AxisPointerComponent, CanvasRenderer]);
+echarts.use([LineChart, SankeyChart, GridComponent, TooltipComponent, LegendComponent, AxisPointerComponent, CanvasRenderer]);
 
 /* ---------- 主题色读取 ----------
    :root 里存的是 "R G B" 通道；Tailwind 类名由框架拼 alpha，
@@ -33,9 +33,9 @@ export function Panel({ title, note, right, className = '', bodyClass = '', chil
     <section className={`panel ${className}`}>
       {title && (
         <header className="flex items-baseline gap-2.5 px-4 pt-[13px]">
-          <h2 className="text-[11.5px] font-semibold tracking-[0.01em]">{title}</h2>
-          {note && <span className="thin text-[9.5px]">{note}</span>}
-          {right && <div className="ml-auto flex items-center gap-2 text-[10px] text-mid">{right}</div>}
+          <h2 className="text-[13.5px] font-semibold tracking-[0.01em]">{title}</h2>
+          {note && <span className="thin text-[11px]">{note}</span>}
+          {right && <div className="ml-auto flex items-center gap-2 text-[11px] text-mid">{right}</div>}
         </header>
       )}
       <div className={`px-4 pb-3 pt-[10px] ${bodyClass}`}>{children}</div>
@@ -48,16 +48,16 @@ export function Stat({ label, value, unit, foot, icon, delta, deltaTone = 'up' }
   return (
     <div className="panel relative px-[18px] py-[11px] overflow-hidden">
       {icon && <span className="absolute left-0 top-[12px] bottom-[12px] w-[3px] rounded-[3px] bg-accent opacity-85" />}
-      <div className="label mb-[6px] flex items-center gap-[6px] text-[10px]">
+      <div className="label mb-[7px] flex items-center gap-[6px] text-[11.5px]">
         {icon && <span className="text-accent [&>svg]:w-[13px] [&>svg]:h-[13px]">{icon}</span>}
         {label}
       </div>
       <div className="flex items-baseline gap-1.5">
-        <span className="num text-[26px] font-bold leading-[1.15] tracking-[-0.02em]">{value}</span>
-        {unit && <span className="text-[10px] text-mid">{unit}</span>}
-        {delta && <span className={`num text-[9.5px] font-semibold ml-1.5 ${deltaTone === 'down' ? 'text-risk' : 'text-up'}`}>{delta}</span>}
+        <span className="num text-[28px] font-bold leading-[1.15] tracking-[-0.02em]">{value}</span>
+        {unit && <span className="text-[11px] text-mid">{unit}</span>}
+        {delta && <span className={`num text-[10.5px] font-semibold ml-1.5 ${deltaTone === 'down' ? 'text-risk' : 'text-up'}`}>{delta}</span>}
       </div>
-      {foot && <div className="thin mt-[4px] text-[9.5px]">{foot}</div>}
+      {foot && <div className="thin mt-[5px] text-[11px]">{foot}</div>}
     </div>
   );
 }
@@ -84,7 +84,7 @@ export function THead({ cols }) {
         {cols.map((c, i) => (
           <th
             key={i}
-            className={`text-[9.5px] font-medium text-faint pb-2 pt-1 ${c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left'} ${c.w || ''}`}
+            className={`text-[11.5px] font-medium text-faint pb-2 pt-1 ${c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left'} ${c.w || ''}`}
           >
             {c.label}
           </th>
@@ -99,7 +99,7 @@ export function TBody({ cols, rows, onRowClick, activeKey, rowKey }) {
     return (
       <tbody>
         <tr>
-          <td colSpan={cols.length} className="py-10 text-center text-faint text-[12px]">
+          <td colSpan={cols.length} className="py-10 text-center text-faint text-[13px]">
             这个窗口内没有数据
           </td>
         </tr>
@@ -119,8 +119,8 @@ export function TBody({ cols, rows, onRowClick, activeKey, rowKey }) {
           {cols.map((c, ci) => (
             <td
               key={ci}
-              className={`py-[5px] text-[10.5px] ${c.align === 'right' ? 'text-right num' : c.align === 'center' ? 'text-center' : ''} ${
-                c.mono ? 'font-mono text-[10px]' : ''
+              className={`py-[6px] text-[12px] ${c.align === 'right' ? 'text-right num' : c.align === 'center' ? 'text-center' : ''} ${
+                c.mono ? 'font-mono text-[11.5px]' : ''
               } ${c.cls || ''}`}
             >
               {c.render
@@ -153,7 +153,7 @@ export function Button({ active, variant, children, className = '', ...props }) 
   return (
     <button
       {...props}
-      className={`inline-flex items-center justify-center gap-1.5 h-8 px-3.5 rounded-md border text-[12.5px] font-medium tracking-[-0.005em] transition-all duration-150 active:translate-y-[0.5px] disabled:opacity-45 disabled:hover:shadow-card ${style} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-md border text-[13.5px] font-medium tracking-[-0.005em] transition-all duration-150 active:translate-y-[0.5px] disabled:opacity-45 disabled:hover:shadow-card ${style} ${className}`}
     >
       {children}
     </button>
@@ -165,7 +165,7 @@ export function IconButton({ children, className = '', ...props }) {
   return (
     <button
       {...props}
-      className={`inline-flex items-center justify-center h-8 w-8 rounded-md border border-line bg-white text-mid shadow-card transition-all duration-150 hover:text-ink hover:border-ink/25 hover:shadow-lift active:translate-y-[0.5px] ${className}`}
+      className={`inline-flex items-center justify-center h-[29px] w-[29px] rounded-[8px] border border-line bg-white text-mid shadow-card transition-all duration-150 hover:text-ink hover:border-ink/25 hover:shadow-lift active:translate-y-[0.5px] ${className}`}
     >
       {children}
     </button>
@@ -226,7 +226,7 @@ export function Seg({ value, options, onChange }) {
           <button
             key={o.value}
             onClick={() => onChange(o.value)}
-            className={`h-[22px] px-2.5 rounded-[4px] text-[10px] transition-all duration-150 ${
+            className={`h-[24px] px-3 rounded-[5px] text-[11.5px] transition-all duration-150 ${
               on
                 ? 'bg-white text-ink font-semibold shadow-[0_1px_2px_rgba(27,46,38,0.09)]'
                 : 'text-faint hover:text-ink'
@@ -250,7 +250,7 @@ export function Tabs({ items, value, onChange }) {
           <button
             key={it.value}
             onClick={() => onChange(it.value)}
-            className={`relative -mb-px pb-2.5 pt-1 text-[12.5px] transition-colors ${
+            className={`relative -mb-px pb-2.5 pt-1 text-[13.5px] transition-colors ${
               on ? 'text-ink font-semibold' : 'text-mid hover:text-ink'
             }`}
           >
@@ -270,7 +270,7 @@ export function Loading({ text = '取数中…' }) {
       {[92, 74, 58].map((w, i) => (
         <div key={i} className="skeleton h-3" style={{ width: `${w}%`, animationDelay: `${i * 0.12}s` }} />
       ))}
-      <div className="text-faint text-[11.5px] pt-1">{text}</div>
+      <div className="text-faint text-[12.5px] pt-1">{text}</div>
     </div>
   );
 }
@@ -278,7 +278,7 @@ export function Loading({ text = '取数中…' }) {
 export function ErrorBox({ msg }) {
   return (
     <div className="py-8 text-center">
-      <div className="text-risk text-[12.5px]">接口没取到数据：{msg}</div>
+      <div className="text-risk text-[13.5px]">接口没取到数据：{msg}</div>
       <div className="thin mt-1">确认 API 在 8100 上跑着（.\run-local.ps1）</div>
     </div>
   );
@@ -293,7 +293,7 @@ export function Tag({ tone = 'accent', children }) {
     gray: 'text-mid bg-panel2',
   };
   return (
-    <span className={`inline-flex items-center h-[17px] px-1.5 text-[9px] leading-none rounded-[4px] ${map[tone]}`}>
+    <span className={`inline-flex items-center h-[18px] px-2 text-[10.5px] leading-none rounded-[4px] ${map[tone]}`}>
       {children}
     </span>
   );
@@ -335,7 +335,7 @@ export function Chart({ option, height = 240, className = '' }) {
 export const axisStyle = {
   axisLine: { lineStyle: { color: themeColor('--border', 0.22) } },
   axisTick: { show: false },
-  axisLabel: { color: themeColor('--ink-3'), fontSize: 9.5 },
+  axisLabel: { color: themeColor('--ink-3'), fontSize: 11 },
   splitLine: { show: false },
 };
 
@@ -347,7 +347,7 @@ export function legendStyle() {
     itemWidth: 12,
     itemHeight: 2,
     itemGap: 16,
-    textStyle: { color: themeColor('--ink-2'), fontSize: 9.5 },
+    textStyle: { color: themeColor('--ink-2'), fontSize: 11 },
     icon: 'rect',
   };
 }

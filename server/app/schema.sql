@@ -74,3 +74,33 @@ CREATE TABLE IF NOT EXISTS replay_index (
     app_id       VARCHAR,                    -- 上传分片的接入方
     PRIMARY KEY (session_id, chunk_no)
 );
+
+-- 可复用人群（分群）：定义存规则 JSON，成员每次查询现算，规模按天留快照
+CREATE TABLE IF NOT EXISTS uv_segment (
+    segment_id   VARCHAR PRIMARY KEY,
+    name         VARCHAR NOT NULL,
+    rule_json    VARCHAR NOT NULL,
+    created_at   TIMESTAMP,
+    created_by   VARCHAR
+);
+
+-- 分群规模快照：每天一条，用于画「人群规模变化」
+CREATE TABLE IF NOT EXISTS uv_segment_snapshot (
+    segment_id   VARCHAR,
+    dt           DATE,
+    users        INTEGER,
+    PRIMARY KEY (segment_id, dt)
+);
+
+-- 平台账号（能登录这个看板的人）：口令只存 pbkdf2-sha256 哈希，明文不落库。
+-- 与业务数据同库，意味着库的备份/副本里也含口令哈希，备份要当敏感数据处理。
+CREATE TABLE IF NOT EXISTS ub_user (
+    username      VARCHAR PRIMARY KEY,
+    name          VARCHAR,
+    role          VARCHAR DEFAULT 'viewer',      -- admin / viewer
+    enabled       BOOLEAN DEFAULT true,
+    password_hash VARCHAR NOT NULL,
+    created_at    TIMESTAMP,
+    updated_at    TIMESTAMP,
+    last_login_at TIMESTAMP
+);

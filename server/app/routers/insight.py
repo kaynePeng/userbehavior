@@ -131,6 +131,155 @@ def segments(days: int = Query(7)):
     }
 
 
+@router.get("/v1/errors/groups")
+def error_groups(days: int = Query(7), limit: int = Query(12)):
+    """报错聚合：按错误信息去重。
+
+    SDK 报 error.* 时把消息写在 props.message（兼容 msg / reason）；一条都没有时
+    退化成「事件名 · code xxx」，至少能分辨 HTTP 500 与超时两类。
+    """
+    d = _days(days)
+    limit = max(1, min(limit, 50))
+    cur = store.cursor()
+    win = f"event_time >= current_timestamp - INTERVAL {d} DAY"
+    total_sessions = cur.execute(
+        f"SELECT count(DISTINCT session_id) FROM uv_event WHERE {win}"
+    ).fetchone()[0] or 0
+    rows = cur.execute(
+        f"""WITH e AS (
+                SELECT coalesce(
+                           nullif(json_extract_string(props_json, '$.message'), ''),
+                           nullif(json_extract_string(props_json, '$.msg'), ''),
+                           nullif(json_extract_string(props_json, '$.reason'), ''),
+                           event_name || coalesce(' · code ' || json_extract_string(props_json, '$.code'), '')
+                       ) AS msg,
+                       event_name, session_id, event_time, page_id
+                FROM uv_event WHERE {win} AND event_name LIKE 'error.%'
+            )
+            SELECT msg, any_value(event_name) AS event_name, count(*) AS c,
+                   count(DISTINCT session_id) AS sessions, count(DISTINCT page_id) AS pages,
+                   max(event_time) AS last_seen
+            FROM e WHERE msg IS NOT NULL
+            GROUP BY 1 ORDER BY 3 DESC LIMIT {limit}"""
+    ).fetchall()
+    total_err = cur.execute(
+        f"SELECT count(*) FROM uv_event WHERE {win} AND event_name LIKE 'error.%'"
+    ).fetchone()[0] or 0
+    return {
+        "window_days": d,
+        "total_errors": total_err,
+        "unique_messages": len(rows),
+        "total_sessions": total_sessions,
+        "items": [
+            {
+                "message": r[0],
+                "event_name": r[1],
+                "count": r[2],
+                "sessions": r[3],
+                "share": round(r[3] / total_sessions * 100, 1) if total_sessions else 0,
+                "pages": r[4],
+                "last_seen": r[5].isoformat() if r[5] else None,
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/v1/perf/slow-vs-conversion")
+def perf_slow_vs_conversion(days: int = Query(7), fast_ms: int = Query(1000), slow_ms: int = Query(2500)):
+    """按会话首屏耗时分组，看各组的转化率差异。"""
+    d = _days(days)
+    fast_ms = max(1, min(fast_ms, 10000))
+    slow_ms = max(fast_ms + 1, min(slow_ms, 60000))
+    cur = store.cursor()
+    win = f"event_time >= current_timestamp - INTERVAL {d} DAY"
+    rows = cur.execute(
+        f"""WITH ld AS (
+                SELECT session_id,
+                       max(CAST(json_extract_string(props_json, '$.value') AS DOUBLE)) AS v
+                FROM uv_event
+                WHERE {win} AND event_name = 'perf.page.load' AND props_json IS NOT NULL
+                GROUP BY 1
+            ),
+            cv AS (
+                SELECT session_id,
+                       count(*) FILTER (WHERE event_name IN ('order.submit', 'pay.success')) AS converted
+                FROM uv_event WHERE {win} GROUP BY 1
+            )
+            SELECT CASE WHEN ld.v < {fast_ms} THEN '快' WHEN ld.v < {slow_ms} THEN '中' ELSE '慢' END AS bucket,
+                   count(*) AS sessions,
+                   count(*) FILTER (WHERE cv.converted > 0) AS converted_sessions,
+                   round(avg(ld.v), 1) AS avg_load
+            FROM ld JOIN cv ON cv.session_id = ld.session_id
+            WHERE ld.v IS NOT NULL
+            GROUP BY 1 ORDER BY 2 DESC"""
+    ).fetchall()
+    order = {"快": 0, "中": 1, "慢": 2}
+    items = sorted(
+        [
+            {
+                "bucket": r[0],
+                "sessions": r[1],
+                "converted": r[2],
+                "rate": round(r[2] / r[1] * 100, 1) if r[1] else 0,
+                "avg_load": r[3],
+            }
+            for r in rows
+        ],
+        key=lambda x: order.get(x["bucket"], 9),
+    )
+    return {
+        "window_days": d,
+        "fast_ms": fast_ms,
+        "slow_ms": slow_ms,
+        "items": items,
+    }
+
+
+@router.get("/v1/perf/pages")
+def perf_pages(days: int = Query(7), threshold: int = Query(2500), limit: int = Query(10)):
+    """问题页面排行：按「超阈值会话占比」排序。"""
+    d = _days(days)
+    threshold = max(100, min(threshold, 60000))
+    limit = max(1, min(limit, 50))
+    cur = store.cursor()
+    win = f"event_time >= current_timestamp - INTERVAL {d} DAY"
+    rows = cur.execute(
+        f"""WITH ld AS (
+                SELECT coalesce(page_id, '-') AS page_id,
+                       session_id,
+                       max(CAST(json_extract_string(props_json, '$.value') AS DOUBLE)) AS v
+                FROM uv_event
+                WHERE {win} AND event_name = 'perf.page.load' AND props_json IS NOT NULL
+                GROUP BY 1, 2
+            )
+            SELECT page_id,
+                   count(DISTINCT session_id) AS sessions,
+                   count(DISTINCT session_id) FILTER (WHERE v > {threshold}) AS over_sessions,
+                   round(avg(v), 1) AS avg_load,
+                   round(quantile_cont(v, 0.95), 1) AS p95
+            FROM ld WHERE v IS NOT NULL
+            GROUP BY 1
+            ORDER BY over_sessions * 1.0 / nullif(sessions, 0) DESC, sessions DESC
+            LIMIT {limit}"""
+    ).fetchall()
+    return {
+        "window_days": d,
+        "threshold": threshold,
+        "items": [
+            {
+                "page_id": r[0],
+                "sessions": r[1],
+                "over_sessions": r[2],
+                "over_rate": round((r[2] or 0) / r[1] * 100, 1) if r[1] else 0,
+                "avg_load": r[3],
+                "p95": r[4],
+            }
+            for r in rows
+        ],
+    }
+
+
 @router.get("/v1/users/{uid}")
 def user_detail(uid: str, days: int = Query(30)):
     d = _days(days)
@@ -165,6 +314,55 @@ def user_detail(uid: str, days: int = Query(30)):
         [uid],
     ).fetchall()
 
+    pages = cur.execute(
+        f"""SELECT coalesce(page_id, '-') AS page_id, count(*) AS c
+            FROM uv_event WHERE {_UID} = ? AND {win}
+            GROUP BY 1 ORDER BY 2 DESC LIMIT 6""",
+        [uid],
+    ).fetchall()
+
+    # 最近一次会话的完整时间线：用户细查里要能一次看清「这一趟干了什么、卡在哪」
+    last_sid = sess[0][0] if sess else None
+    timeline = []
+    struggle_marks = []
+    if last_sid:
+        evs = cur.execute(
+            """SELECT event_time, event_name, page_id, element_id, props_json
+               FROM uv_event WHERE session_id = ?
+               ORDER BY event_time, event_id LIMIT 200""",
+            [last_sid],
+        ).fetchall()
+        tags = cur.execute(
+            """SELECT tag_type, target, hit_count FROM struggle_tag WHERE session_id = ?""",
+            [last_sid],
+        ).fetchall()
+        struggle_marks = [
+            {"tag_type": t[0], "target": t[1], "hits": t[2]} for t in tags
+        ]
+        hit_pairs = {(t[0], t[1]) for t in tags}
+        for e in evs:
+            marks = []
+            for tag_type, target in hit_pairs:
+                if target and (target == e[3] or target == e[2] or target == e[1]):
+                    marks.append(tag_type)
+            timeline.append(
+                {
+                    "event_time": e[0].isoformat(),
+                    "event_name": e[1],
+                    "page_id": e[2],
+                    "element_id": e[3],
+                    "props": e[4],
+                    "marks": marks,
+                }
+            )
+
+    try:
+        from .segments import membership_for_uid
+
+        member_of = membership_for_uid(uid)
+    except Exception:
+        member_of = []
+
     return {
         "uid": uid,
         "user_id": row[6],
@@ -175,6 +373,13 @@ def user_detail(uid: str, days: int = Query(30)):
         "last_seen": row[3].isoformat(),
         "platform": row[4],
         "channel": row[5],
+        "pages": [{"page_id": r[0], "count": r[1]} for r in pages],
+        "segments": member_of,
+        "last_session": {
+            "session_id": last_sid,
+            "events": timeline,
+            "struggle": struggle_marks,
+        },
         "event_pref": [{"event_name": r[0], "count": r[1]} for r in pref],
         "recent_events": [
             {

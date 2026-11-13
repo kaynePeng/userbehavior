@@ -1,3 +1,5 @@
+import datetime
+
 from fastapi import APIRouter, HTTPException, Query
 
 from .. import store
@@ -76,10 +78,198 @@ def trend(days: int = Query(7), event_name: str | None = None):
     }
 
 
+# 事件分析允许的分组维度都在这张白名单里，避免把任意列传进 SQL
+_BREAKDOWN_DIMS = {
+    "channel": "channel",
+    "platform": "platform",
+    "page_id": "page_id",
+    "app_version": "app_version",
+    "event_name": "event_name",
+    "session_id": "session_id",
+}
+
+
+@router.get("/v1/events/query")
+def events_query(
+    days: int = Query(7),
+    event_name: str | None = None,
+    group_by: str | None = Query(None, description="channel / platform / page_id / app_version / event_name"),
+    granularity: str = Query("day", description="day | hour"),
+    limit: int = Query(12),
+):
+    """事件分析：一条趋势 + 一张分组明细，口径与 /v1/events/trend 一致。"""
+    d = _days(days)
+    if granularity not in ("day", "hour"):
+        raise HTTPException(status_code=400, detail="granularity 只支持 day / hour")
+    if granularity == "hour" and d > 14:
+        raise HTTPException(status_code=400, detail="按小时看趋势时 days 不能超过 14")
+    if group_by in ("", None):
+        group_by = None
+    if group_by is not None and group_by not in _BREAKDOWN_DIMS:
+        raise HTTPException(
+            status_code=400, detail=f"group_by 只支持 {', '.join(_BREAKDOWN_DIMS)}"
+        )
+    limit = max(1, min(limit, 50))
+
+    cur = store.cursor()
+    cond = f"event_time >= {_WINDOW.format(days=d)}"
+    param = []
+    if event_name:
+        cond += " AND event_name = ?"
+        param.append(event_name)
+
+    bucket = "date_trunc('hour', event_time)" if granularity == "hour" else "CAST(event_time AS DATE)"
+    series = cur.execute(
+        f"""SELECT {bucket} AS bucket,
+                   count(*) AS events,
+                   count(DISTINCT {_UID}) AS users,
+                   count(DISTINCT session_id) AS sessions
+            FROM uv_event WHERE {cond}
+            GROUP BY 1 ORDER BY 1""",
+        param,
+    ).fetchall()
+
+    total = cur.execute(
+        f"""SELECT count(*) AS events,
+                   count(DISTINCT {_UID}) AS users,
+                   count(DISTINCT session_id) AS sessions
+            FROM uv_event WHERE {cond}""",
+        param,
+    ).fetchone()
+    events_total = total[0] or 0
+
+    breakdown = []
+    if group_by:
+        col = _BREAKDOWN_DIMS[group_by]
+        rows = cur.execute(
+            f"""SELECT coalesce(CAST({col} AS VARCHAR), '未标注') AS grp,
+                       count(*) AS events,
+                       count(DISTINCT {_UID}) AS users,
+                       count(DISTINCT session_id) AS sessions
+                FROM uv_event WHERE {cond}
+                GROUP BY 1 ORDER BY 2 DESC LIMIT {limit}""",
+            param,
+        ).fetchall()
+        breakdown = [
+            {
+                "value": r[0],
+                "events": r[1],
+                "users": r[2],
+                "sessions": r[3],
+                "event_share": round(r[1] / events_total * 100, 1) if events_total else 0,
+            }
+            for r in rows
+        ]
+
+    return {
+        "window_days": d,
+        "event_name": event_name,
+        "group_by": group_by,
+        "granularity": granularity,
+        "totals": {
+            "events": events_total,
+            "users": total[1] or 0,
+            "sessions": total[2] or 0,
+            "events_per_user": round(events_total / total[1], 2) if total[1] else 0,
+        },
+        "points": [
+            {
+                "ts": r[0].isoformat() if granularity == "hour" else str(r[0]),
+                "events": r[1],
+                "users": r[2],
+                "sessions": r[3],
+            }
+            for r in series
+        ],
+        "breakdown": breakdown,
+    }
+
+
+@router.get("/v1/events/recent")
+def events_recent(limit: int = Query(10)):
+    """实时事件流：按落库时间倒序取最近若干条，前端轮询即可。"""
+    limit = max(1, min(limit, 100))
+    cur = store.cursor()
+    rows = cur.execute(
+        f"""SELECT event_time, ingest_time, event_name, {_UID} AS uid,
+                   session_id, page_id, platform, channel, element_id
+            FROM uv_event
+            ORDER BY ingest_time DESC, event_time DESC
+            LIMIT {limit}"""
+    ).fetchall()
+    return {
+        "items": [
+            {
+                "event_time": r[0].isoformat(),
+                "ingest_time": r[1].isoformat(),
+                "event_name": r[2],
+                "uid": r[3],
+                "session_id": r[4],
+                "page_id": r[5],
+                "platform": r[6],
+                "channel": r[7],
+                "element_id": r[8],
+            }
+            for r in rows
+        ]
+    }
+
+
+def _funnel_steps(row, names):
+    """把一行 count 结果摊成步骤列表，口径：严格顺序 + 用户首次触达。"""
+    first = row[0] or 0
+    steps = []
+    prev = None
+    for i, name in enumerate(names):
+        n = row[i] or 0
+        steps.append(
+            {
+                "step": i + 1,
+                "event_name": name,
+                "users": n,
+                "step_rate": round(n / prev * 100, 1) if prev else None,
+                "overall_rate": round(n / first * 100, 2) if first else 0,
+                "lost": (prev - n) if prev else None,
+            }
+        )
+        prev = n
+    return first, steps
+
+
+def _funnel_row(cur, names, d, extra_cond="", extra_params=()):
+    cols = ",\n                   ".join(
+        f"min(event_time) FILTER (WHERE event_name = ?) AS t{i}"
+        for i in range(len(names))
+    )
+    counts = ",\n                   ".join(
+        ["count(*) FILTER (WHERE t0 IS NOT NULL) AS s0"]
+        + [f"count(*) FILTER (WHERE t{i} > t{i - 1}) AS s{i}" for i in range(1, len(names))]
+    )
+    placeholders = ", ".join(["?"] * len(names))
+    sql = f"""
+        WITH firsts AS (
+            SELECT {_UID} AS uid,
+                   {cols}
+            FROM uv_event
+            WHERE event_time >= {_WINDOW.format(days=d)}
+              AND event_name IN ({placeholders})
+              {extra_cond}
+            GROUP BY 1
+        )
+        SELECT {counts} FROM firsts WHERE uid IS NOT NULL
+    """
+    return cur.execute(sql, names + names + list(extra_params)).fetchone()
+
+
+_FUNNEL_GROUP_DIMS = {"channel": "channel", "platform": "platform", "app_version": "app_version"}
+
+
 @router.get("/v1/funnel")
 def funnel(
     steps: str = Query(..., description="逗号分隔的事件名，按漏斗顺序"),
     days: int = Query(7),
+    group_by: str | None = Query(None, description="channel / platform；留空只返回整体漏斗"),
+    group_limit: int = Query(6),
 ):
     d = _days(days)
     names = [s.strip() for s in steps.split(",") if s.strip()]
@@ -91,52 +281,54 @@ def funnel(
         if not n.replace("_", "").replace(".", "").isalnum():
             raise HTTPException(status_code=400, detail=f"非法事件名：{n}")
 
-    cur = store.cursor()
-    cols = ",\n           ".join(
-        f"min(event_time) FILTER (WHERE event_name = ?) AS t{i}"
-        for i in range(len(names))
-    )
-    placeholders = ", ".join(["?"] * len(names))
-    # 口径：按用户取各步骤首次发生时间，且必须严格按顺序发生，才算进入下一步
-    counts = ",\n           ".join(
-        [
-            "count(*) FILTER (WHERE t0 IS NOT NULL) AS s0"
-        ]
-        + [
-            f"count(*) FILTER (WHERE t{i} > t{i - 1}) AS s{i}"
-            for i in range(1, len(names))
-        ]
-    )
-    sql = f"""
-        WITH firsts AS (
-            SELECT {_UID} AS uid,
-                   {cols}
-            FROM uv_event
-            WHERE event_time >= {_WINDOW.format(days=d)}
-              AND event_name IN ({placeholders})
-            GROUP BY 1
+    if group_by in ("", None):
+        group_by = None
+    if group_by is not None and group_by not in _FUNNEL_GROUP_DIMS:
+        raise HTTPException(
+            status_code=400, detail=f"group_by 只支持 {', '.join(_FUNNEL_GROUP_DIMS)}"
         )
-        SELECT {counts} FROM firsts WHERE uid IS NOT NULL
-    """
-    row = cur.execute(sql, names + names).fetchone()
+    group_limit = max(1, min(group_limit, 12))
 
-    result = []
-    prev = None
-    first = row[0] or 0
-    for i, name in enumerate(names):
-        n = row[i] or 0
-        result.append(
-            {
-                "step": i + 1,
-                "event_name": name,
-                "users": n,
-                "step_rate": round(n / prev * 100, 1) if prev else None,
-                "overall_rate": round(n / first * 100, 2) if first else 0,
-                "lost": (prev - n) if prev else None,
-            }
-        )
-        prev = n
-    return {"window_days": d, "enter_users": first, "steps": result}
+    cur = store.cursor()
+    row = _funnel_row(cur, names, d)
+    first, step_list = _funnel_steps(row, names)
+
+    out = {
+        "window_days": d,
+        "steps_name": names,
+        "enter_users": first,
+        "steps": step_list,
+    }
+
+    if group_by:
+        col = _FUNNEL_GROUP_DIMS[group_by]
+        dims = cur.execute(
+            f"""SELECT coalesce(CAST({col} AS VARCHAR), '未标注') AS grp,
+                       count(DISTINCT session_id) AS sessions
+                FROM uv_event
+                WHERE event_time >= {_WINDOW.format(days=d)}
+                  AND event_name IN ({', '.join(['?'] * len(names))})
+                GROUP BY 1 ORDER BY 2 DESC LIMIT {group_limit}""",
+            names,
+        ).fetchall()
+        groups = []
+        for g in dims:
+            # 每个分组各自跑一遍漏斗：同一用户跨渠道时会在多个组里各算一次，口径写在 note 里
+            grows = _funnel_row(cur, names, d, f"AND {col} = ?", (g[0],))
+            gfirst, gsteps = _funnel_steps(grows, names)
+            groups.append(
+                {
+                    "name": g[0],
+                    "sessions": g[1],
+                    "enter_users": gfirst,
+                    "steps": gsteps,
+                }
+            )
+        out["group_by"] = group_by
+        out["groups"] = groups
+
+    return out
+
 
 
 @router.get("/v1/retention")
@@ -172,16 +364,24 @@ def retention(days: int = Query(14)):
     def pct(num, den):
         return round(num / den * 100, 1) if den else None
 
+    today = datetime.date.today()
+
+    def ratio(num, den, d0, age):
+        """cohort 还没攒够 N 天就返回 None，避免把「观察不到」显示成 0% 留存。"""
+        if d0 + datetime.timedelta(days=age) > today:
+            return None
+        return pct(num, den)
+
     return {
         "window_days": d,
         "cohorts": [
             {
                 "cohort": str(r[0]),
                 "users": r[1],
-                "d1": pct(r[2], r[1]),
-                "d3": pct(r[3], r[1]),
-                "d7": pct(r[4], r[1]),
-                "d14": pct(r[5], r[1]),
+                "d1": ratio(r[2], r[1], r[0], 1),
+                "d3": ratio(r[3], r[1], r[0], 3),
+                "d7": ratio(r[4], r[1], r[0], 7),
+                "d14": ratio(r[5], r[1], r[0], 14),
             }
             for r in rows
         ],

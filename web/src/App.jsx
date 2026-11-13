@@ -4,6 +4,7 @@ import { resolveBase, getBase, authMe, authLogout } from './api';
 import Live from './pages/Live';
 import Insight from './pages/Insight';
 import Replay from './pages/Replay';
+import Users from './pages/Users';
 import Login from './pages/Login';
 
 const NAV = [
@@ -11,12 +12,15 @@ const NAV = [
   { key: 'insight', label: '分析与诊断' },
   { key: 'replay', label: '会话回放' },
 ];
+// 「用户管理」只对 admin 显示；路由仍要认识它，否则深链会被打回 /live
+const ADMIN_NAV = { key: 'users', label: '用户管理' };
+const ROUTE_KEYS = [...NAV.map((n) => n.key), ADMIN_NAV.key];
 
 // 用 pathname 做路由（/live、/insight、/replay），不用 #；刷新和深链都靠静态服务的 SPA 回退
 function useRoute() {
   const read = () => {
     const seg = window.location.pathname.replace(/^\/+/, '').split('/')[0];
-    return NAV.some((n) => n.key === seg) ? seg : 'live';
+    return ROUTE_KEYS.includes(seg) ? seg : 'live';
   };
   const [page, setPage] = useState(read);
   useEffect(() => {
@@ -66,12 +70,12 @@ function Boot() {
   return (
     <div className="min-h-full flex items-center justify-center">
       <div className="flex items-center gap-2.5">
-        <span className="w-[26px] h-[26px] rounded-[7px] bg-accent/70 grid place-items-center">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round">
+        <span className="w-[28px] h-[28px] rounded-[8px] bg-accent/70 grid place-items-center">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round">
             <path d="M3 17l5-6 4 3 4-5 5 4" />
           </svg>
         </span>
-        <span className="text-[11.5px] text-faint">正在确认登录态…</span>
+        <span className="text-[12.5px] text-faint">正在确认登录态…</span>
       </div>
     </div>
   );
@@ -106,33 +110,36 @@ export default function App() {
 
   const user = auth.state === 'in' ? auth.user : null;
   const displayName = user?.name || user?.username || '';
+  const isAdmin = user?.role === 'admin';
+  const navItems = isAdmin ? [...NAV, ADMIN_NAV] : NAV;
+  const shownPage = page === 'users' && !isAdmin ? 'live' : page;
 
   return (
     <div className="min-h-full flex flex-col">
       <header className="sticky top-0 z-10 bg-canvas/85 backdrop-blur-md border-b border-line">
-        <div className="w-full h-[38px] px-3.5 flex items-center gap-3">
+        <div className="w-full h-[44px] px-4 flex items-center gap-3">
           <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
-            <span className="w-[26px] h-[26px] rounded-[7px] bg-accent grid place-items-center">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round">
+            <span className="w-[28px] h-[28px] rounded-[8px] bg-accent grid place-items-center">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round">
                 <path d="M3 17l5-6 4 3 4-5 5 4" />
               </svg>
             </span>
             <span className="flex items-baseline gap-2">
-              <span className="text-[14px] font-bold tracking-[0.01em]">轨迹</span>
-              <span className="font-mono text-[9px] text-faint tracking-[0.18em]">TRACE</span>
+              <span className="text-[15px] font-bold tracking-[0.01em]">轨迹</span>
+              <span className="font-mono text-[10px] text-faint tracking-[0.18em]">TRACE</span>
             </span>
           </div>
 
           <span className="w-px h-4 bg-line shrink-0" />
 
           <nav className="flex items-center gap-1 shrink-0">
-            {NAV.map((n) => {
-              const on = page === n.key;
+            {navItems.map((n) => {
+              const on = shownPage === n.key;
               return (
                 <button
                   key={n.key}
                   onClick={() => go(n.key)}
-                  className={`h-[30px] px-3 whitespace-nowrap rounded-md text-[11.5px] transition-all duration-150 ${
+                  className={`h-[32px] px-3.5 whitespace-nowrap rounded-md text-[13.5px] transition-all duration-150 ${
                     on
                       ? 'text-ink font-semibold bg-accentSoft/12 ring-1 ring-inset ring-accent/30'
                       : 'text-mid hover:text-ink hover:bg-ink/5'
@@ -145,11 +152,11 @@ export default function App() {
           </nav>
 
           <div className="ml-auto flex items-center gap-2.5 shrink-0">
-            <span className="flex items-center gap-1.5 h-[27px] px-2.5 rounded-full bg-panel2 border border-line text-[10px] text-mid whitespace-nowrap">
+            <span className="flex items-center gap-1.5 h-[29px] px-3 rounded-full bg-panel2 border border-line text-[11.5px] text-mid whitespace-nowrap">
               <span className={`w-[6px] h-[6px] rounded-full shrink-0 ${online ? 'bg-accent shadow-[0_0_8px_rgba(31,168,130,.8)]' : 'bg-ink-3/40'}`} />
               <span className="hidden xl:inline">{online === null ? '探测中' : online ? 'API 已连接' : 'API 未连接'}</span>
             </span>
-            <span className="font-mono text-[10px] text-faint num tabular-nums hidden xl:inline">{clock}</span>
+            <span className="font-mono text-[11.5px] text-faint num tabular-nums hidden xl:inline">{clock}</span>
             <div className="shrink-0 whitespace-nowrap">
               <Seg
                 value={days}
@@ -166,14 +173,18 @@ export default function App() {
             </IconButton>
 
             {user && (
-              <span className="flex items-center gap-1.5 h-[27px] pl-1 pr-1 rounded-full bg-panel2 border border-line shrink-0" title={`${user.username}（${user.auth === 'session' ? '平台账号' : '第三方 token'}）`}>
-                <span className="w-[17px] h-[17px] rounded-full bg-accent/12 text-accentDeep grid place-items-center text-[9px] font-semibold shrink-0">
+              <span
+                className="flex items-center gap-1.5 h-[29px] pl-[3px] pr-[3px] rounded-full bg-panel2 border border-line shrink-0"
+                title={`${user.username}（${user.auth === 'session' ? '平台账号' : '第三方 token'}）`}
+              >
+                <span className="w-[23px] h-[23px] rounded-full bg-accent text-white grid place-items-center text-[11px] font-semibold shrink-0 shadow-[0_1px_2px_rgba(14,122,99,.25)]">
                   {displayName.slice(0, 1)}
                 </span>
-                <span className="text-[10px] text-mid max-w-[64px] truncate hidden sm:inline">{displayName}</span>
+                <span className="text-[11.5px] text-ink max-w-[80px] truncate hidden sm:inline">{displayName}</span>
+                <span className="w-px h-[14px] bg-line shrink-0" />
                 <button
                   onClick={signOut}
-                  className="h-[19px] px-1.5 rounded-[5px] text-[9.5px] text-faint hover:text-risk hover:bg-ink/5 transition-colors whitespace-nowrap"
+                  className="h-[23px] px-2 rounded-full text-[11px] text-faint hover:text-risk hover:bg-white transition-colors whitespace-nowrap"
                 >
                   退出
                 </button>
@@ -184,15 +195,19 @@ export default function App() {
       </header>
 
       <main className="flex-1 w-full px-3.5 py-2.5">
-        {page === 'live' && <Live days={days} tick={tick} />}
-        {page === 'insight' && <Insight days={days} tick={tick} />}
-        {page === 'replay' && <Replay days={days} tick={tick} />}
+        {/* key 跟路由走：切页重挂载才会重放入场动画，同页数据刷新不会重放 */}
+        <div key={shownPage} className="page-in">
+          {shownPage === 'live' && <Live days={days} tick={tick} />}
+          {shownPage === 'insight' && <Insight days={days} tick={tick} />}
+          {shownPage === 'replay' && <Replay days={days} tick={tick} />}
+          {shownPage === 'users' && <Users />}
+        </div>
       </main>
 
       <footer className="border-t border-line">
-        <div className="w-full px-3.5 h-7 flex items-center justify-between text-[9.5px] text-faint">
+        <div className="w-full px-3.5 h-8 flex items-center justify-between text-[11.5px] text-faint">
           <span>
-            数据源 <span className="font-mono text-mid">{getBase() || '—'}</span> · DuckDB 单机嵌入式 · 窗口 {days} 天
+            数据源 <span className="font-mono text-mid">{getBase() || '同源'}</span> · DuckDB 单机嵌入式 · 窗口 {days} 天
           </span>
           <span>轨迹 Trace · 事件流为唯一事实源</span>
         </div>

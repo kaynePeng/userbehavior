@@ -8,6 +8,12 @@ export default defineConfig({
     port: 5173,
     // 端口被占用时自动顺延到下一个可用端口（默认行为），不再强制报错退出
     // strictPort: true,
+    // 前端只打同源：/v1 与 /health 交给 Vite 转给本地 API。
+    // 这样不受后端 CORS 白名单限制（dev 端口顺延到 5199 也不会掉），cookie 按 host 仍然生效。
+    proxy: {
+      '/v1': { target: 'http://127.0.0.1:8100', changeOrigin: false },
+      '/health': { target: 'http://127.0.0.1:8100', changeOrigin: false },
+    },
   },
   build: {
     outDir: 'dist',

@@ -5,5 +5,7 @@ __pycache__/
 .venv/
 logs/
 
-# 平台账号（含口令哈希），不进仓库；示例见 config/users.example.yml
+# 账号已迁到 DuckDB 的 ub_user 表（随 data/ 一起忽略）；
+# 这里保留老文件的忽略规则：迁移后留下的 users.yml.migrated 同样含口令哈希
 config/users.yml
+config/users.yml.*

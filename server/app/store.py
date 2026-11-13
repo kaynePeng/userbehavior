@@ -84,6 +84,11 @@ def _lit(v) -> str:
     return "'" + s + "'"
 
 
+def lit(v) -> str:
+    """`_lit` 的公开别名：账号这类低频写操作在别的模块里也要拼字面量。"""
+    return _lit(v)
+
+
 def insert_rows(sql: str, rows: list, chunk: int = 500) -> int:
     """批量写入。
 

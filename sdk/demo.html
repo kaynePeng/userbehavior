@@ -22,7 +22,7 @@
   }
   .mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:11px;letter-spacing:.01em}
   .num{font-variant-numeric:tabular-nums}
-  .wrap{max-width:1000px;margin:0 auto;padding:20px 20px 40px}
+  .wrap{max-width:1000px;margin:0 auto;padding:20px;min-height:100vh;display:flex;flex-direction:column}
 
   header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:12px}
   .brand{display:flex;align-items:baseline;gap:8px}
@@ -32,8 +32,8 @@
   .conn{display:flex;align-items:center;gap:6px;color:var(--mid);font-size:11px}
   .dot{width:6px;height:6px;border-radius:99px;background:var(--accent);box-shadow:0 0 8px var(--accent)}
 
-  .grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px;margin-top:14px}
-  @media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+  .grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px;margin-top:14px;flex:1}
+  @media (max-width:700px){.grid{grid-template-columns:minmax(0,1fr)}}
 
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
   .panel-head{display:flex;align-items:baseline;gap:8px;padding:12px 14px 8px}
@@ -64,7 +64,7 @@
   button.ghost:hover{background:rgba(31,168,130,.18)}
 
   /* 事件队列：定稿口径是浅色说明卡，不是终端黑块 */
-  .term{margin:auto 14px 0;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:92px;max-height:150px;overflow:auto}
+  .term{margin:auto 14px 14px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:92px;flex:1;overflow:auto}
   .term-title{color:var(--faint);font-size:10px;letter-spacing:.02em;margin-bottom:6px}
   .term-line{white-space:pre-wrap;color:var(--mid);font-size:10.5px;line-height:1.7}
   .status{padding:10px 14px 14px;color:var(--faint);font-size:10px}
@@ -76,6 +76,10 @@
   .kpi strong{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;font-family:ui-monospace,"Cascadia Mono",Consolas,monospace}
 
   table{width:100%;border-collapse:collapse;table-layout:fixed}
+  /* 两栏时右列要撑满：表格行按内容高度排，脚注贴底，避免行被拉高 */
+  .panel > table{flex:0 0 auto}
+  .panel > table tbody{vertical-align:top}
+  .foot{margin-top:auto}
   th,td{text-align:left;padding:7px 14px;font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   th{color:var(--faint);font-weight:400;font-size:9.5px;letter-spacing:.02em;border-bottom:1px solid var(--line)}
   td{border-bottom:1px solid var(--line-soft)}
@@ -150,7 +154,7 @@
   </div>
 </div>
 
-<script src="https://fastly.jsdelivr.net/npm/rrweb@1.1.3/dist/rrweb.min.js"></script>
+<script src="rrweb.min.js"></script>
 <script src="ub.js"></script>
 <script>
 (function () {
@@ -202,8 +206,14 @@
     if (!base) return;
     var st = document.getElementById('status');
     Promise.all([
-      fetch(base + '/v1/events/overview?days=7').then(function (r) { return r.json(); }),
-      fetch(base + '/v1/funnel?steps=item.view,cart.add,checkout.start,order.submit,pay.success&days=7').then(function (r) { return r.json(); })
+      fetch(base + '/v1/events/overview?days=7').then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      }),
+      fetch(base + '/v1/funnel?steps=item.view,cart.add,checkout.start,order.submit,pay.success&days=7').then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      })
     ]).then(function (res) {
       var ov = res[0], fn = res[1];
       document.getElementById('kEvents').textContent = ov.events.toLocaleString();
@@ -224,9 +234,20 @@
       });
       document.getElementById('refreshAt').textContent =
         '最后刷新 ' + new Date().toLocaleTimeString();
-    }).catch(function (e) {
-      st.className = 'status err';
-      st.textContent = '读取失败：' + e.message;
+    }).catch(function () {
+      // 读数接口要登录态；演示页没有 cookie 时读不到。这不是故障，别 show 成红色报错。
+      st.className = 'status';
+      st.textContent = '已连接 ' + base + '，事件按批上报';
+      document.getElementById('refreshAt').textContent = '读数需登录后在看板查看';
+      // 右列不能空着：占位五行骨架，数字用「—」，看起来仍然是完整的漏斗表
+      var rows = document.getElementById('funnelRows');
+      if (!rows.children.length) {
+        ['item.view', 'cart.add', 'checkout.start', 'order.submit', 'pay.success'].forEach(function (n) {
+          var tr = document.createElement('tr');
+          tr.innerHTML = '<td class="step">' + n + '</td><td class="num">—</td><td class="num">—</td>';
+          rows.appendChild(tr);
+        });
+      }
     });
   }
 
@@ -239,6 +260,19 @@
   });
 
   probe(0);
+
+  // 录回放用的自动演示：?auto=1 时按脚本自己点一遍，便于用无头浏览器在指定窗口尺寸下录制
+  if (new URLSearchParams(location.search).has('auto')) {
+    var plan = ['加入购物车', '去结算', '提交订单', '完成支付', '走一次完整下单'];
+    plan.forEach(function (label, i) {
+      setTimeout(function () {
+        if (label === '走一次完整下单') { document.getElementById('runFlow').click(); return; }
+        var btn = Array.prototype.slice.call(document.querySelectorAll('.actions button'))
+          .filter(function (b) { return b.textContent.trim() === label; })[0];
+        if (btn) btn.click();
+      }, 2200 + i * 1400);
+    });
+  }
 })();
 </script>
 </body>
