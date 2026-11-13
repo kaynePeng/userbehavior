@@ -114,6 +114,30 @@ python sdk/serve.py           # 静态服务，默认 8080；起之前会先探�
 
 三套凭证各管一段，谁没配都不影响另一边：
 
+```mermaid
+flowchart TD
+    A1["埋点 SDK / 第三方服务端<br/>X-API-Key: ubk_xxx"] --> B1{"写接口<br/>auth.yml ingest"}
+    A2["第三方程序（BI / 脚本）<br/>Authorization: Bearer JWT"] --> B2{"读接口<br/>auth.yml read"}
+    A3["浏览器看板<br/>ub_session cookie"] --> B2
+
+    B1 -->|"enabled/ingest 关"| C1["不校验，app_id 记 anonymous"]
+    B1 -->|"开"| C2{"key 命中?"}
+    C2 -->|"缺"| E1["401 + WWW-Authenticate: ApiKey"]
+    C2 -->|"不匹配"| E2["403"]
+    C2 -->|"匹配"| C3["落库 uv_event / replay_index<br/>app_id 取 X-App-Id，缺省用密钥映射名"]
+
+    B2 -->|"enabled/read 关"| D1["不校验，直接返回"]
+    B2 -->|"开"| D2{"先验 Bearer<br/>没有再验 cookie"}
+    D2 -->|"都无效"| F1["401"]
+    D2 -->|"JWT 通过"| G1["身份取 user_claim<br/>只能读 app_ids 内数据"]
+    D2 -->|"cookie 通过"| G2["身份 = ub_user 账号<br/>admin 才能进「用户管理」"]
+
+    A3 -->|"POST /v1/auth/login"| L["校验 ub_user 表口令<br/>种 ub_session cookie（7 天）"]
+    L --> A3
+```
+
+凭证归属：`X-API-Key` 和 `ub_session` 由**本平台**发放，`Bearer` 由**对方系统**签发、本平台只验签（校验签名、`iss`、`aud`、`exp`，算法钉死在配置里，不读 token 头）。三者互不替代，缺哪条只影响对应的那类调用。
+
 | 用途 | 凭证 | 配置位置 |
 |---|---|---|
 | 上报事件、上传回放分片 | `X-API-Key`（可选 `X-App-Id`） | `server/data/api_keys.json` 或 `UB_API_KEYS` |
