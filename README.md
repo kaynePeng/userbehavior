@@ -4,6 +4,8 @@
 
 三部分可独立发布：后端 `server/`（FastAPI + DuckDB）、前端 `web/`（React + Vite）、采集 SDK `sdk/`。第三方接入的完整步骤见 `docs/第三方接入指南.md`。
 
+> 全文顺序是「拿到代码 → 跑起来 → 登进去 → 接口与口径 → 运维约定」。**只想把自有系统接进来**（埋点、回放、token 验签）直接跳到 `docs/第三方接入指南.md`，那边从协议字段讲到自检清单，不看这份也能接完。
+
 ## 拿到代码
 
 ```powershell
@@ -95,9 +97,11 @@ python sdk/serve.py           # 静态服务，默认 8080；起之前会先探�
 |---|---|
 | 登录页 | http://127.0.0.1:5173/ （未登录访问任何页面都会落到这里） |
 | 实时看板 | http://127.0.0.1:5173/live |
-| 分析诊断 | http://127.0.0.1:5173/insight（页签 `?tab=paths\|segments\|struggle\|perf\|users`） |
-| 会话回放 | http://127.0.0.1:5173/replay |
+| 分析诊断 | http://127.0.0.1:5173/insight（页签 `?tab=events\|retention\|paths\|segments\|struggle\|perf\|users`） |
+| 会话回放 | http://127.0.0.1:5173/replay（`?session=<sid>` 直接打开某段录制） |
 | 接口文档 | http://127.0.0.1:8100/docs |
+
+> 分析诊断的七个页签：**事件分析**（趋势 + 分组明细）、**留存**（同期群热力表）、**行为路径**（桑基图 + 关键流转）、**人群与画像**（实时分档 + 可复用分群）、**卡点与报错**（规则汇总、报错聚合、卡点明细）、**性能监控**（慢会话与转化、问题页面排行）、**用户细查**（`?uid=<uid>` 直达某人：属性卡、所属分群、会话时间线、会话记录、跳回放）。
 
 ### 起不来时先看这几条
 
@@ -221,7 +225,7 @@ cd server
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/health` | 存活与事件总数（永远开放） |
-| POST | `/v1/auth/login` `/logout` | 平台账号登录 / 退出（下发、清除 cookie） |
+| POST | `/v1/auth/login`、`/v1/auth/logout` | 平台账号登录 / 退出（下发、清除 cookie） |
 | GET | `/v1/auth/me` | 当前登录态；`auth: disabled` 表示读接口开放 |
 | GET | `/v1/auth/whoami` | 开关状态 + 解析出的身份（token 或登录态） |
 | GET | `/v1/accounts` | 平台账号列表（仅 admin；不含口令哈希） |
@@ -245,7 +249,7 @@ cd server
 | GET | `/v1/segments/{sid}/members?limit=20` | 分群成员明细（事件量降序） |
 | GET | `/v1/segments/{sid}/trend?days=7` | 分群规模趋势，优先读快照、缺的日期现算并补写 |
 | GET | `/v1/users/{uid}?days=30` | 用户细查：属性、所属分群、最近一次会话时间线（含卡点标记）、会话记录、最近事件 |
-| GET | `/v1/perf/summary?days=7&threshold=2500` | `perf.*` 的 P50/P75/P95 与每日 P95 |
+| GET | `/v1/perf/summary?days=7` | `perf.*` 的 P50/P75/P95 与每日 P95 |
 | GET | `/v1/perf/slow-vs-conversion?days=7&fast_ms=1000&slow_ms=2500` | 按会话首屏耗时分快/中/慢三组，各组会话数、成交会话数、转化率 |
 | GET | `/v1/perf/pages?days=7&threshold=2500` | 问题页面排行：超阈值会话占比、均值、P95 |
 | GET | `/v1/errors?days=7` | 报错分布与错误率（按事件 × 页面） |
@@ -255,6 +259,7 @@ cd server
 | GET | `/v1/struggle/tags?days=7&tag_type=&limit=30&offset=0` | 卡点明细清单（session×规则×目标），支持分页 |
 | POST | `/v1/replay/{sid}/chunk` | 回放分片上传（落盘 gz，库只记索引；需 key） |
 | GET | `/v1/replay/list?days=30` | 有回放的会话列表 |
+| GET | `/v1/replay/{sid}` | 单个会话的回放元信息（分片数、时长、帧数） |
 | GET | `/v1/replay/{sid}/events` | 取全部分片拼成 rrweb 事件流 |
 | GET | `/v1/agg/day?days=7` | 读物化聚合表 `agg_event_day` |
 | POST | `/v1/agg/rebuild?days=30` | 手动重算聚合（需 key） |
@@ -276,7 +281,7 @@ cd server
 - **问题页面**：同一套首屏耗时按 `page_id` 聚合，`over_rate` = 超阈值会话 / 该页会话，排序按 `over_rate` 降序。
 - **桑基图**：数据源是 `/v1/paths` 的相邻事件对；行为流里 A→B 与 B→A 常同时存在，前端按次数从高到低贪心保留边、丢掉会让图成环的边，否则 ECharts 的 sankey 直接报 `cycle`。
 - **卡点明细**：`struggle_tag` 一条记录 = 一天 × 一个会话 × 一条规则 × 一个目标，`hits` 是该规则在这个会话里的命中次数；清单按命中次数倒序，可按 `tag_type` 过滤。
-- **报错聚合**：错误信息取 `props.message`（兼容 `msg` / `reason`）；SDK 没带文案时退化成「事件名 · code xxx」，所以只会显示成 `error.http500 · code 500` 这一类。占比分母是窗口内全部会话，不是错误总数。
+- **报错聚合**：错误信息取 `props.message`（兼容 `msg` / `reason`）。SDK 的 `error.js` / `error.promise` 默认就带 `message`（截断 200 字），所以真实接入的数据能按文案聚合；`seed` 造的历史数据只有 `{"value":0,"code":500}`，只能退化成 `error.http500 · code 500` 这一类。占比分母是窗口内全部会话，不是错误总数。
 - **留存**：按首次活跃日分群，出 D1/D3/D7/D14。
 - **口径唯一**：以上只在 `routers/query.py` 算，前端不重算。
 
@@ -332,7 +337,7 @@ curl http://localhost:8000/health
 ```
 userbehavior/
 ├─ README.md               本文档：启动、登录与鉴权、接口、口径、运维、目录
-├─ docs/第三方接入指南.md  第三方接入唯一入口（凭证与开关、事件协议、SDK、回放、自检）
+├─ docs/                   第三方接入指南.md + 鉴权流程图 auth-flow.svg
 ├─ run-local.ps1           起 API（8100）
 ├─ run-web.ps1             起 API + Vite
 ├─ docker-compose.yml      容器编排（api + 可选 sql 工具）
@@ -349,7 +354,7 @@ userbehavior/
 │  │  ├─ jobs.py           02:30 聚合与卡点扫描
 │  │  ├─ schema.sql        表结构
 │  │  ├─ seed.py / query_cli.py
-│  │  └─ routers/          auth / collect / query / insight / struggle / replay / dev
+│  │  └─ routers/          auth / users / collect / query / insight / segments / struggle / replay / dev
 │  ├─ config/              auth.yml、trusted_tokens.yml(+example)（账号不在这里，在库里的 ub_user 表）
 │  ├─ data/                本地库、回放分片、密钥与会话签名（忽略）
 │  ├─ Dockerfile、requirements.txt、run.py、.gitignore
@@ -407,6 +412,10 @@ web/.gitignore      node_modules/  dist/  .env.local  *.local
 
 - **读接口的 `app_ids` 只声明不强制**：token 验过后身份里能看到 `app_ids`，但查询 SQL 还没按它过滤，一个 token 仍能查全部来源。要做成数据范围，需给每个查询加 `app_id IN (...)`。
 - **`/v1/dev/sql` 是任意 SQL**：生产必须把 `UB_ADMIN_ENABLED` 置 `0`。
+- **卡点扫描有窗口上限**：`struggle.scan` 一次最多扫 8000 个会话，超出部分不参与规则判定；`POST /v1/struggle/scan` 可按更小窗口分段跑。
+- **分页接口都有上限**：分群成员 `limit` ≤ 200，卡点明细 `limit` ≤ 200、`summary` 的 Top 数 ≤ 50；要看全量得自己分页取或走导出。
+- **报错聚合依赖 `props.message`**：SDK 会自动带 message，但历史数据（含 `seed` 造的）只有 `{"value":0,"code":500}`，只能退化成「事件名 · code」，聚合不出文案。
+- **桑基图会丢环**：A→B 与 B→A 同时存在时，按次数贪心保留边、丢掉成环的那条，所以图上带宽之和小于真实流转量；要看完整数字用「关键流转」表。
 - **回放分片没有自动清理**，需人工盯盘或按 90 天滚动删。
 - **个人信息**：回放属于个人信息采集，上线前确认脱敏范围（输入框已默认遮罩）与留存周期。
 
@@ -414,5 +423,5 @@ web/.gitignore      node_modules/  dist/  .env.local  *.local
 
 - 小程序 / 服务端 SDK
 - 埋点管理后台（事件字典、校验规则、版本对比），目前只有 `/v1/dict/events`
-- 分群回算与用户属性（现在按事件量实时分档，没有可复用的 cohort 表）
+- 分群规则扩展（现在四种模板，欠「按属性筛」「多条件与或」）与分群导出
 - 按 `app_id` 收敛查询范围，把「声明」变成真正的数据隔离
