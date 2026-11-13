@@ -33,11 +33,12 @@
   .dot{width:6px;height:6px;border-radius:99px;background:var(--accent);box-shadow:0 0 8px var(--accent)}
   .dot.off{background:var(--risk);box-shadow:0 0 8px var(--risk)}
 
-  /* 录制窗口是宽扁的（1600×600）：三栏并排，整页一屏装下，不出纵向滚动 */
+  /* 演示页自己就是一页屏：三栏并排，不出纵向滚动 */
   .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.42fr) minmax(0,1fr);gap:14px;margin-top:12px;flex:1;min-height:0;align-items:stretch}
   @media (max-width:1100px){.grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
   @media (max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
-  .col{display:flex;flex-direction:column;gap:14px;min-width:0;min-height:0;overflow:hidden}
+  /* 列不裁内容：超出多少交给整页缩放的兜底去收，避免"看起来恰好"但悄悄被切 */
+  .col{display:flex;flex-direction:column;gap:14px;min-width:0;min-height:0}
 
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
   .panel-head{display:flex;align-items:baseline;gap:8px;padding:12px 14px 8px}
@@ -304,8 +305,15 @@
 <script src="ub.js"></script>
 <script>
 (function () {
+  /* ---------- 本地开发默认配置（写死，打开就能上报） ----------
+     这个 demo 只是本地造数据用的，所以地址和密钥直接写在这儿，省得每次去找。
+     部署到服务器时要把这两项换掉，并且别把线上密钥留在仓库里 —— 详见 README「起采集演示页」。
+     优先级：地址栏 ?key= > localStorage（你手动改过的）> 这里的默认值。 */
+  var DEFAULT_ENDPOINT = 'http://127.0.0.1:8100';
+  var DEFAULT_KEY = 'ubk_XGW14DctxDTblx25Cb6dGVRzS-tnw9xN';
+
   // 端口按顺序试：本地 8100 优先，容器 8000 兜底
-  var CANDIDATES = ['http://127.0.0.1:8100', 'http://localhost:8000'];
+  var CANDIDATES = [DEFAULT_ENDPOINT, 'http://localhost:8000'];
   var base = null;
   var tx = { ok: 0, fail: 0, rows: [] };
 
@@ -379,8 +387,8 @@
         $('dot').className = 'dot';
         $('status').className = 'status';
         $('status').textContent = '已连接 ' + base + '，事件按批上报';
-        $('fEndpoint').value = localStorage.getItem('ub_endpoint') || base;
-        var k = new URLSearchParams(location.search).get('key') || localStorage.getItem('ub_key') || '';
+        $('fEndpoint').value = localStorage.getItem('ub_endpoint') || base || DEFAULT_ENDPOINT;
+        var k = new URLSearchParams(location.search).get('key') || localStorage.getItem('ub_key') || DEFAULT_KEY;
         if (k) localStorage.setItem('ub_key', k);
         $('fKey').value = k;
         $('fApp').value = localStorage.getItem('ub_appid') || 'demo';
@@ -574,11 +582,12 @@
 
   function fit() {
     root.style.zoom = '';
-    for (var i = 0; i < 3; i++) {
+    // 反复量 3 次：zoom 会改变排版宽度，量一次不一定收敛到"刚好一屏"
+    for (var i = 0; i < 4; i++) {
       var need = wrap.scrollHeight;
       var avail = window.innerHeight;
       if (!need || need <= avail + 1) break;
-      var z = Math.max(0.62, avail / need);
+      var z = Math.max(0.7, avail / need);
       var cur = parseFloat(root.style.zoom || '1') || 1;
       root.style.zoom = String(cur * z);
     }
