@@ -114,31 +114,7 @@ python sdk/serve.py           # 静态服务，默认 8080；起之前会先探�
 
 三套凭证各管一段，谁没配都不影响另一边：
 
-```text
-[ 埋点 SDK / 第三方服务端 ]        凭据：X-API-Key: ubk_xxx
-          │
-          ▼
-[ 写接口   auth.yml: ingest ]
-  ├─ 开关关        → 不校验，app_id 记 anonymous
-  ├─ key 缺失      → 401 + WWW-Authenticate: ApiKey
-  ├─ key 不匹配    → 403
-  └─ key 匹配      → 落库 uv_event / replay_index
-                     app_id 取 X-App-Id，缺省用密钥映射名
-
-
-[ 第三方程序（BI / 脚本） ]        凭据：Authorization: Bearer <token>
-[ 浏览器看板 ]                    凭据：ub_session cookie
-          │
-          ▼
-[ 读接口   auth.yml: read ]        先验 Bearer(JWT)，没有再验 cookie
-  ├─ 开关关        → 不校验，直接返回
-  ├─ 两者都无效    → 401
-  ├─ JWT 通过      → 身份取 user_claim，只能读 app_ids 内数据
-  └─ cookie 通过   → 身份 = ub_user 账号，admin 才能进「用户管理」
-
-
-[ 登录 ] POST /v1/auth/login → 校验 ub_user 表口令 → 种 ub_session cookie（7 天）
-```
+![登录与鉴权流程](docs/auth-flow.svg)
 
 凭证归属：`X-API-Key` 和 `ub_session` 由**本平台**发放，`Bearer` 由**对方系统**签发、本平台只验签（校验签名、`iss`、`aud`、`exp`，算法钉死在配置里，不读 token 头）。三者互不替代，缺哪条只影响对应的那类调用。
 
