@@ -435,13 +435,17 @@
     };
   }
 
-  /* ---------- 实时读数 ---------- */
+  /* ---------- 实时读数 ----------
+     这两个接口读的是看板数据，走登录态（ub_session cookie），不吃 X-API-Key。
+     所以必须带 credentials:'include'，并且这个浏览器要先在看板登录过一次；
+     没登录时后端返回 401，这里按"读不到"降级显示，不当成故障。 */
+  var CRED = { credentials: 'include' };
   function refresh() {
     if (!base) return;
     var st = $('status');
     Promise.all([
-      fetch(base + '/v1/events/overview?days=7').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }),
-      fetch(base + '/v1/funnel?steps=item.view,cart.add,checkout.start,order.submit,pay.success&days=7').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      fetch(base + '/v1/events/overview?days=7', CRED).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }),
+      fetch(base + '/v1/funnel?steps=item.view,cart.add,checkout.start,order.submit,pay.success&days=7', CRED).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     ]).then(function (res) {
       var ov = res[0], fn = res[1];
       $('kEvents').textContent = ov.events.toLocaleString();
@@ -457,11 +461,13 @@
         rows.appendChild(tr);
       });
       $('refreshAt').textContent = '最后刷新 ' + new Date().toLocaleTimeString();
-    }).catch(function () {
+    }).catch(function (e) {
       // 读数接口要登录态；演示页没有 cookie 时读不到。这不是故障，别 show 成红色报错。
       st.className = 'status';
       st.textContent = '已连接 ' + base + '，事件按批上报';
-      $('refreshAt').textContent = '读数需登录后在看板查看';
+      $('refreshAt').textContent = (String(e && e.message) === '401')
+        ? '读数 401：先在 http://127.0.0.1:5173 登录一次看板，再刷新本页'
+        : '读数需登录后在看板查看';
       var rows = $('funnelRows');
       if (!rows.children.length) {
         ['item.view', 'cart.add', 'checkout.start', 'order.submit', 'pay.success'].forEach(function (n) {
