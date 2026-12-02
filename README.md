@@ -9,8 +9,8 @@
 ## 拿到代码
 
 ```powershell
-git clone https://gitee.com/pengkang_workspace/user-behavior-platform.git
-cd user-behavior-platform
+git clone https://github.com/kaynePeng/userbehavior.git
+cd userbehavior
 ```
 
 仓库是单仓结构，`server/`、`web/`、`sdk/` 都在根下；`data`（含本地库与 `ub_user` 账号表）、`.venv`、`node_modules`、`dist` 已经在 `.gitignore` 里，clone 下来是干净的源码。接着按下面的「快速开始」装环境、起服务。
