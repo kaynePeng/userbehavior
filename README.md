@@ -337,6 +337,7 @@ curl http://localhost:8000/health
 ```
 userbehavior/
 ├─ README.md               本文档：启动、登录与鉴权、接口、口径、运维、目录
+├─ CHANGELOG.md            版本与不兼容变更，接入前按版本消费
 ├─ docs/                   第三方接入指南.md + 鉴权流程图 auth-flow.svg
 ├─ run-local.ps1           起 API（8100）
 ├─ run-web.ps1             起 API + Vite
